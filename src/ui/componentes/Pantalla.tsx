@@ -1,0 +1,70 @@
+import { useEffect, type ReactNode } from 'react';
+import { NavLink, useNavigate } from 'react-router-dom';
+import { useSesion } from '../../sesion/Sesion';
+import { t } from '../../textos/es';
+import { Icono, type NombreIcono } from './Icono';
+
+export function Encabezado({ titulo, volver, derecha }: { titulo: string; volver?: boolean | (() => void); derecha?: ReactNode }) {
+  const navegar = useNavigate();
+  useEffect(() => { document.title = `${titulo} · ${t.app}`; }, [titulo]);
+  return (
+    <header className="bg-blue-800 text-white px-2 min-h-14 flex items-center gap-1 sticky top-0 z-10">
+      {volver && (
+        <button type="button" onClick={typeof volver === 'function' ? volver : () => navegar(-1)}
+          className="min-h-12 px-2 flex items-center gap-1 font-semibold rounded-lg active:bg-blue-950">
+          <Icono nombre="volver" /><span>{t.comun.volver}</span>
+        </button>
+      )}
+      <h1 className="text-xl font-bold px-2 flex-1 min-w-0 break-words">{titulo}</h1>
+      {derecha}
+    </header>
+  );
+}
+
+function Enlace({ a, icono, texto }: { a: string; icono: NombreIcono; texto: string }) {
+  return (
+    <NavLink to={a} className={({ isActive }) =>
+      `flex-1 min-h-14 flex flex-col items-center justify-center gap-0.5 text-sm font-semibold border-t-4
+       ${isActive ? 'border-blue-700 text-blue-800 bg-blue-50' : 'border-transparent text-slate-700'}`}>
+      <Icono nombre={icono} /><span>{texto}</span>
+    </NavLink>
+  );
+}
+
+/** Barra inferior: 3 opciones para el vendedor, 4 para el dueño. */
+export function BarraInferior() {
+  const { esDueno } = useSesion();
+  return (
+    <nav aria-label={t.nav.principal}
+      className="fixed bottom-0 inset-x-0 z-20 bg-white border-t border-slate-400 pb-[env(safe-area-inset-bottom)]">
+      <div className="max-w-md mx-auto flex">
+        <Enlace a="/venta" icono="venta" texto={t.nav.venta} />
+        {esDueno ? (
+          <>
+            <Enlace a="/panel" icono="panel" texto={t.nav.panel} />
+            <Enlace a="/credito" icono="credito" texto={t.nav.credito} />
+            <Enlace a="/mas" icono="mas" texto={t.nav.mas} />
+          </>
+        ) : (
+          <>
+            <Enlace a="/mi-dia" icono="dia" texto={t.nav.miDia} />
+            <Enlace a="/cierre" icono="cierre" texto={t.nav.cierre} />
+          </>
+        )}
+      </div>
+    </nav>
+  );
+}
+
+/** Estructura común de una pantalla: encabezado, contenido y barra inferior. */
+export function Pantalla({ titulo, volver, derecha, children, sinBarra }: {
+  titulo: string; volver?: boolean | (() => void); derecha?: ReactNode; children: ReactNode; sinBarra?: boolean;
+}) {
+  return (
+    <div className="min-h-dvh max-w-md mx-auto flex flex-col">
+      <Encabezado titulo={titulo} volver={volver} derecha={derecha} />
+      <main className={`flex-1 p-3 flex flex-col gap-3 ${sinBarra ? 'pb-6' : 'pb-24'}`}>{children}</main>
+      {!sinBarra && <BarraInferior />}
+    </div>
+  );
+}
