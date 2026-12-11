@@ -26,6 +26,12 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+          # Guarda las piezas de Gradle entre construcciones: más rápido y menos fallas de descarga.
+          cache: gradle
+          cache-dependency-path: |
+            android/*.gradle
+            android/app/*.gradle
+            android/gradle/wrapper/gradle-wrapper.properties
       - run: npm ci
       - run: npm test
       - run: npm run build:app
@@ -35,7 +41,8 @@ jobs:
           NUMERO_DE_VERSION: ${{ github.run_number }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          # Si el servidor de piezas rechaza por exceso de peticiones, espera y reintenta.
+          for intento in 1 2 3; do ./gradlew assembleDebug --no-daemon && break; [ $intento = 3 ] && exit 1; sleep 60; done
           cp app/build/outputs/apk/debug/app-debug.apk ../mi-negocio.apk
       - uses: actions/upload-artifact@v4
         with:
