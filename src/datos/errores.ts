@@ -6,7 +6,8 @@ export type ClaveDeError =
   | 'soloDueno' | 'otroPunto' | 'cantidadInvalida' | 'montoInvalido' | 'clienteObligatorio'
   | 'nombreObligatorio' | 'diaCerrado' | 'inventarioInsuficiente' | 'ventaYaAnulada'
   | 'motivoObligatorio' | 'abonoMayorQueSaldo' | 'cierreYaHecho' | 'noEncontrado'
-  | 'diferenciaYaAceptada' | 'conceptoObligatorio' | 'pinInvalido' | 'ejemploYaCargado' | 'puntoObligatorio';
+  | 'diferenciaYaAceptada' | 'conceptoObligatorio' | 'pinInvalido' | 'ejemploYaCargado' | 'puntoObligatorio'
+  | 'productoObligatorio' | 'precioObligatorio' | 'costoInventarioObligatorio';
 
 export class ErrorDeNegocio extends Error {
   constructor(public clave: ClaveDeError) {

@@ -24,7 +24,7 @@ export function Teclado({ valor, onCambio, decimales, maxEnteros }: { valor: str
         <button key={k} type="button" disabled={k === '.' && decimales === 0}
           aria-label={k === 'borrar' ? t.comun.borrar : k === '.' ? t.comun.punto : k}
           onClick={() => onCambio(pulsar(valor, k, decimales, maxEnteros))}
-          className="h-14 rounded-xl bg-superficie border-2 border-slate-400 text-2xl font-bold flex items-center justify-center
+          className="relieve h-14 rounded-xl bg-superficie border-2 border-slate-400 text-2xl font-bold flex items-center justify-center
             active:bg-slate-300 disabled:opacity-30">
           {k === 'borrar' ? <Icono nombre="borrar" className="size-7" /> : k}
         </button>
@@ -48,7 +48,7 @@ export function CampoNumerico({ etiqueta, valor, onCambio, decimales, mostrar, a
       <p className="font-semibold mb-1">{etiqueta}</p>
       <button type="button" aria-label={`${etiqueta}: ${valor ? mostrar(valor) : t.comun.tocarParaEscribir}`}
         onClick={() => { setBorrador(''); setAbierto(true); }}
-        className="w-full min-h-12 px-3 rounded-xl border-2 border-slate-400 bg-superficie text-left text-lg font-semibold tabular-nums">
+        className="relieve w-full min-h-12 px-3 rounded-xl border-2 border-slate-400 bg-superficie text-left text-lg font-semibold tabular-nums">
         {valor ? mostrar(valor) : <span className="text-slate-500 font-normal text-base">{t.comun.tocarParaEscribir}</span>}
       </button>
       {ayuda && <p className="text-sm text-slate-600 mt-1">{ayuda}</p>}

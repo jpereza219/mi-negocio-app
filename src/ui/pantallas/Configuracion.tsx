@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { guardarAdjunto, guardarNegocio, guardarProducto, guardarPunto, guardarUsuario, nuevoId, repo, useConsulta } from '../../datos';
 import { cantidadATexto, leerCantidad } from '../../dominio/cantidades';
 import { formatearMonto, leerMonto, montoATexto } from '../../dominio/dinero';
+import { equivalenciaConocida } from '../../dominio/inicio';
 import { diaDe, formatearDia } from '../../dominio/periodos';
 import { UNIDADES, type Presentacion, type Producto, type Punto, type Unidad, type Usuario } from '../../dominio/tipos';
 import { useSesion } from '../../sesion/Sesion';
@@ -12,6 +13,9 @@ import {
 } from '../componentes';
 import { cant, mensajeDeError, unidadPlural, unidadSingular } from '../formato';
 import { CargarEjemplo } from './Entrada';
+
+/** Medidas conocidas ya llenas: 1 galón = 3.785 litros. Las demás quedan vacías. */
+const equivalenciaDe = (base: Unidad, u: Unidad): string => { const e = equivalenciaConocida(base, u); return e ? cantidadATexto(e) : ''; };
 
 export function Configuracion() {
   const navegar = useNavigate();
@@ -193,7 +197,7 @@ function EditarProducto({ producto, esNuevo, onGuardar, onCerrar }: { producto: 
           </div>
         ))}
         {libres.length > 0 && (
-          <Selector etiqueta={t.config.agregarUnidad} valor="" onCambio={(u) => u && setPres([...pres, { unidad: u as Unidad, equivale: '' }])}
+          <Selector etiqueta={t.config.agregarUnidad} valor="" onCambio={(u) => u && setPres([...pres, { unidad: u as Unidad, equivale: equivalenciaDe(p.unidad, u as Unidad) }])}
             opciones={[{ valor: '', texto: t.comun.elegir }, ...libres.map((u) => ({ valor: u, texto: unidadSingular(u) }))]} />
         )}
       </Tarjeta>

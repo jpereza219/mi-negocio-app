@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { registrarGasto, repo, useConsulta } from '../../datos';
-import { formatearMonto, leerMonto } from '../../dominio/dinero';
+import { formatearMonto, leerMonto, montoATexto } from '../../dominio/dinero';
+import { masUsados } from '../../dominio/sugerencias';
 import { formatearDia, hoy } from '../../dominio/periodos';
 import { useSesion } from '../../sesion/Sesion';
 import { t } from '../../textos/es';
-import { Aviso, Boton, Campo, CampoNumerico, Confirmacion, Dialogo, Fila, Opciones, Pantalla, Selector } from '../componentes';
+import { Aviso, AvisoFlotante, Boton, Campo, CampoNumerico, Confirmacion, Dialogo, Fila, Opciones, Pantalla, Selector } from '../componentes';
 import { mensajeDeError } from '../formato';
 
 export function Gastos() {
@@ -24,6 +25,14 @@ export function Gastos() {
   const [exito, setExito] = useState('');
   const centavos = leerMonto(monto) ?? 0;
 
+  const conceptos = masUsados((gastos ?? []).map((g) => g.concepto), t.gastos.conceptosComunes);
+  // Al elegir un concepto usado antes, se propone el último monto de ese concepto.
+  const elegirConcepto = (c: string) => {
+    setConcepto(c);
+    const ultimo = gastos?.find((g) => g.concepto.toLowerCase() === c.toLowerCase());
+    if (ultimo && !monto) setMonto(montoATexto(ultimo.monto));
+  };
+
   const revisar = () => {
     setError('');
     if (!concepto.trim()) return setError(t.errores.conceptoObligatorio);
@@ -40,7 +49,7 @@ export function Gastos() {
   return (
     <Pantalla titulo={t.gastos.titulo} volver>
       <Boton icono="agregar" onClick={() => { setExito(''); setError(''); setAbierto(true); }}>{t.gastos.nuevo}</Boton>
-      {exito && <Aviso tipo="exito">{exito}</Aviso>}
+      <AvisoFlotante texto={exito} onCerrar={() => setExito('')} />
       {gastos?.length === 0 && <p className="text-slate-700 text-center py-4">{t.gastos.sinGastos}</p>}
       <ul className="flex flex-col gap-2">
         {gastos?.slice(0, 80).map((g) => (
@@ -58,11 +67,11 @@ export function Gastos() {
 
       {abierto && !confirmar && (
         <Dialogo titulo={t.gastos.nuevo} onCerrar={() => setAbierto(false)}>
-          <Campo etiqueta={t.comun.fecha} tipo="date" valor={dia} onCambio={(d) => d && setDia(d)} />
-          <Selector etiqueta={t.comun.puntoDeVenta} valor={puntoId} onCambio={setPuntoId} opciones={puntos.map((p) => ({ valor: p.id, texto: p.nombre }))} />
-          <Campo etiqueta={t.gastos.concepto} ayuda={t.gastos.conceptoAyuda} valor={concepto} onCambio={setConcepto} maximo={80} />
+          <Campo etiqueta={t.gastos.concepto} valor={concepto} onCambio={setConcepto} maximo={80} sugerencias={conceptos} onSugerencia={elegirConcepto} />
           <CampoNumerico etiqueta={t.comun.monto} decimales={2} valor={monto} onCambio={setMonto} mostrar={(v) => formatearMonto(leerMonto(v) ?? 0)} />
           <Opciones etiqueta={t.gastos.deCaja} valor={deCaja} onCambio={setDeCaja} opciones={[{ valor: 'si', texto: t.comun.si }, { valor: 'no', texto: t.comun.no }]} />
+          {puntos.length > 1 && <Selector etiqueta={t.comun.puntoDeVenta} valor={puntoId} onCambio={setPuntoId} opciones={puntos.map((p) => ({ valor: p.id, texto: p.nombre }))} />}
+          <Campo etiqueta={t.comun.fecha} tipo="date" valor={dia} onCambio={(d) => d && setDia(d)} />
           {error && <Aviso tipo="error">{error}</Aviso>}
           <Boton icono="ok" onClick={revisar}>{t.gastos.nuevo}</Boton>
           <Boton variante="secundario" onClick={() => setAbierto(false)}>{t.comun.cancelar}</Boton>

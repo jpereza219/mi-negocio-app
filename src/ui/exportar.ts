@@ -47,11 +47,15 @@ export async function compartir(texto: string): Promise<'compartido' | 'copiado'
 }
 
 export function descargarCsv(nombreArchivo: string, rango: Rango, contenido: string) {
+  descargarArchivo(`${nombreArchivo}_${rango.desde}_${rango.hasta}.csv`, contenido);
+}
+
+export function descargarArchivo(nombre: string, contenido: string) {
   // El BOM inicial hace que Excel lea bien los acentos.
   const url = URL.createObjectURL(new Blob(['﻿', contenido], { type: 'text/csv;charset=utf-8' }));
   const a = document.createElement('a');
   a.href = url;
-  a.download = `${nombreArchivo}_${rango.desde}_${rango.hasta}.csv`;
+  a.download = nombre;
   document.body.appendChild(a);
   a.click();
   a.remove();

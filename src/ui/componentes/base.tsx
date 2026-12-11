@@ -1,14 +1,16 @@
-import { useEffect, useId, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { repo } from '../../datos';
+import { filtrarSugerencias } from '../../dominio/sugerencias';
+import { vibrar } from '../vibrar';
 import { t } from '../../textos/es';
 import { Icono, type NombreIcono } from './Icono';
 
 type Variante = 'primario' | 'secundario' | 'peligro' | 'exito' | 'plano';
 const ESTILOS: Record<Variante, string> = {
-  primario: 'bg-blue-700 text-white active:brightness-90',
-  exito: 'bg-green-700 text-white active:brightness-90',
-  peligro: 'bg-red-700 text-white active:brightness-90',
-  secundario: 'bg-superficie text-slate-900 border-2 border-slate-400 active:bg-slate-200',
+  primario: 'relieve [--relieve:#1e3a8a] bg-blue-700 text-white active:brightness-90',
+  exito: 'relieve [--relieve:#14532d] bg-green-700 text-white active:brightness-90',
+  peligro: 'relieve [--relieve:#7f1d1d] bg-red-700 text-white active:brightness-90',
+  secundario: 'relieve bg-superficie text-slate-900 border-2 border-slate-400 active:bg-slate-200',
   plano: 'bg-transparent text-enlace underline active:bg-slate-200',
 };
 
@@ -79,10 +81,14 @@ interface PropsCampo {
   opcional?: boolean;
   tipo?: 'text' | 'tel' | 'date';
   maximo?: number;
+  /** Valores usados antes. Se muestran como botones para no tener que escribir. */
+  sugerencias?: string[];
+  onSugerencia?: (v: string) => void;
 }
 
-export function Campo({ etiqueta, valor, onCambio, ayuda, opcional, tipo = 'text', maximo }: PropsCampo) {
+export function Campo({ etiqueta, valor, onCambio, ayuda, opcional, tipo = 'text', maximo, sugerencias, onSugerencia }: PropsCampo) {
   const id = useId();
+  const visibles = sugerencias ? filtrarSugerencias(sugerencias, valor) : [];
   return (
     <div>
       <label htmlFor={id} className="block font-semibold mb-1">
@@ -92,6 +98,47 @@ export function Campo({ etiqueta, valor, onCambio, ayuda, opcional, tipo = 'text
         aria-describedby={ayuda ? `${id}-a` : undefined} autoComplete="off"
         className="w-full min-h-12 px-3 rounded-xl border-2 border-slate-400 bg-superficie" />
       {ayuda && <p id={`${id}-a`} className="text-sm text-slate-600 mt-1">{ayuda}</p>}
+      {visibles.length > 0 && (
+        <div role="group" aria-label={t.comun.usadosAntes} className="flex flex-wrap gap-2 mt-2">
+          {visibles.map((s) => (
+            <button key={s} type="button" onClick={() => (onSugerencia ?? onCambio)(s)}
+              className="relieve min-h-11 px-3 rounded-full border-2 border-slate-400 bg-superficie font-semibold text-left break-words">{s}</button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Botones de valores frecuentes: un toque llena el campo. */
+export function ValoresRapidos({ etiqueta, valores, onElegir }: { etiqueta: string; valores: { clave: string; texto: string }[]; onElegir: (clave: string) => void }) {
+  if (valores.length === 0) return null;
+  return (
+    <div role="group" aria-label={etiqueta} className="grid grid-cols-4 gap-2">
+      {valores.map((v) => (
+        <button key={v.clave} type="button" onClick={() => onElegir(v.clave)}
+          className="relieve min-h-12 px-1 rounded-xl border-2 border-slate-400 bg-superficie font-bold tabular-nums leading-tight">{v.texto}</button>
+      ))}
+    </div>
+  );
+}
+
+/** Aviso breve de que algo se guardó. Queda sobre la barra inferior y se quita solo. */
+export function AvisoFlotante({ texto, onCerrar }: { texto: string; onCerrar: () => void }) {
+  const cerrar = useRef(onCerrar);
+  cerrar.current = onCerrar;
+  useEffect(() => {
+    if (!texto) return;
+    vibrar([15, 60, 25]);
+    const reloj = setTimeout(() => cerrar.current(), 4000);
+    return () => clearTimeout(reloj);
+  }, [texto]);
+  if (!texto) return null;
+  return (
+    <div role="status" className="sube fixed inset-x-0 bottom-20 z-30 px-3 pointer-events-none">
+      <div className="max-w-md mx-auto flex items-center gap-2 rounded-2xl bg-green-700 text-white font-semibold p-3 shadow-lg">
+        <Icono nombre="ok" className="size-7" /><span className="min-w-0 flex-1">{texto}</span>
+      </div>
     </div>
   );
 }
@@ -125,8 +172,8 @@ export function Opciones<T extends string>({ etiqueta, valor, onCambio, opciones
           const elegida = o.valor === valor;
           return (
             <button key={o.valor} type="button" aria-pressed={elegida} onClick={() => onCambio(o.valor)}
-              className={`min-h-12 px-2 py-1.5 rounded-xl border-2 font-semibold flex items-center justify-center gap-1.5 text-center leading-tight
-                ${elegida ? 'bg-blue-700 border-blue-700 text-white' : 'bg-superficie border-slate-400 text-slate-900'}`}>
+              className={`min-h-12 py-1.5 rounded-xl border-2 font-semibold flex items-center justify-center gap-1 text-center leading-tight ${columnas === 3 ? 'px-1 text-[0.85rem]' : 'px-2'}
+                ${elegida ? 'bg-blue-700 border-blue-700 text-white' : 'relieve bg-superficie border-slate-400 text-slate-900'}`}>
               {elegida ? <Icono nombre="ok" className="size-5" /> : o.icono && <Icono nombre={o.icono} className="size-5" />}
               <span className="min-w-0 break-words">{o.texto}</span>
             </button>
@@ -154,7 +201,7 @@ export function ElementoLista({ titulo, detalle, derecha, onClick, icono }: {
   );
   const clase = 'w-full min-h-14 flex items-center gap-3 px-4 py-2 bg-superficie border border-slate-300 rounded-xl';
   return onClick
-    ? <button type="button" onClick={onClick} className={`${clase} active:bg-slate-100`}>{contenido}</button>
+    ? <button type="button" onClick={onClick} className={`${clase} relieve active:bg-slate-100`}>{contenido}</button>
     : <div className={clase}>{contenido}</div>;
 }
 
@@ -168,23 +215,28 @@ export function Etiqueta({ tono, icono, children }: { tono: 'verde' | 'rojo' | '
   );
 }
 
-/** Elegir o tomar una foto opcional. Devuelve el archivo. */
+/** Foto opcional: se puede tomar con la cámara o elegir una imagen guardada. Devuelve el archivo. */
 export function CampoFoto({ etiqueta, archivo, onCambio }: { etiqueta: string; archivo?: Blob; onCambio: (b?: Blob) => void }) {
   const id = useId();
   const url = useUrlDeBlob(archivo);
+  const clase = `relieve flex-1 min-h-12 px-2 rounded-xl border-2 border-slate-400 bg-superficie font-semibold leading-tight text-center
+    flex items-center justify-center gap-2 cursor-pointer has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-amber-500`;
+  const alElegir = (e: React.ChangeEvent<HTMLInputElement>) => { const f = e.target.files?.[0]; if (f) onCambio(f); e.target.value = ''; };
   return (
     <div>
       <p className="font-semibold mb-1">{etiqueta} <span className="font-normal text-slate-600">({t.comun.opcional})</span></p>
       {url && <img src={url} alt={etiqueta} className="max-h-40 rounded-xl border border-slate-300 mb-2" />}
       <div className="flex gap-2">
-        <label htmlFor={id} className="flex-1 min-h-12 px-4 rounded-xl border-2 border-slate-400 bg-superficie font-semibold
-          flex items-center justify-center gap-2 cursor-pointer has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-amber-500">
-          <Icono nombre="foto" />{archivo ? t.comun.cambiarFoto : t.comun.agregarFoto}
-          <input id={id} type="file" accept="image/*" className="sr-only"
-            onChange={(e) => { onCambio(e.target.files?.[0]); e.target.value = ''; }} />
+        <label htmlFor={`${id}-c`} className={clase}>
+          <Icono nombre="foto" />{t.comun.tomarFoto}
+          <input id={`${id}-c`} type="file" accept="image/*" capture="environment" className="sr-only" onChange={alElegir} />
         </label>
-        {archivo && <Boton variante="secundario" ancho={false} onClick={() => onCambio(undefined)}>{t.comun.quitarFoto}</Boton>}
+        <label htmlFor={`${id}-g`} className={clase}>
+          <Icono nombre="imagen" />{t.comun.elegirImagen}
+          <input id={`${id}-g`} type="file" accept="image/*" className="sr-only" onChange={alElegir} />
+        </label>
       </div>
+      {archivo && <Boton variante="plano" ancho={false} className="px-0" onClick={() => onCambio(undefined)}>{t.comun.quitarFoto}</Boton>}
     </div>
   );
 }

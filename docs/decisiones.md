@@ -58,3 +58,14 @@
 8. **App nativa**: el concepto propone React Native con SQLite. `src/dominio/` y los textos se pueden reutilizar tal cual.
 9. **Planes de cobro** (gratis, negocio, flota): no hay límites en el prototipo.
 10. **Preguntas abiertas del concepto** que afectan el diseño: cómo se mide el inventario en la práctica y si el vendedor usa su propio celular.
+
+## Experiencia de uso (segunda ronda, tras probar en un celular)
+
+- **Asistente de inicio.** La primera vez se crea el negocio con seis pasos cortos: qué vende, datos del negocio y PIN, puntos de venta, productos con precio e inventario de hoy, vendedores y un resumen. Elegir el tipo de negocio deja llenos los productos y el punto más comunes.
+- **Formulario en archivo.** Los mismos datos se pueden cargar desde un CSV que se descarga en la app y se llena en una hoja de cálculo. Acepta coma o punto y coma, coma decimal y columnas en otro orden. Si hay errores, indica la fila y no crea nada. Antes de crear el negocio siempre se muestra el resumen.
+- **Inventario de hoy.** Entra como una primera compra en el primer punto de venta, para que el costo por unidad quede calculado desde el inicio.
+- **Escribir menos.** Proveedores y conceptos de gasto usados antes aparecen como botones debajo del campo, primero los más usados. Al elegir un concepto se propone su último monto. En compras hay un botón para repetir la última compra del producto.
+- **Valores rápidos en la venta.** Cuatro botones con los montos o cantidades que más se repiten en los últimos 30 días del producto (deben repetirse al menos dos veces y ser medios o enteros); si no hay historial, se usan valores fijos.
+- **Sensación al tocar.** Los botones tienen relieve y se hunden al tocarlos, el celular vibra un instante donde el navegador lo permite (Android; el iPhone no lo permite) y las ventanas entran con una animación corta, que se apaga si el celular pide menos movimiento.
+- **Foto.** Dos botones: "Tomar foto" abre la cámara y "Elegir imagen" abre la galería.
+- **Fallo corregido.** En las ventanas emergentes el foco volvía a la ventana en cada letra y el teclado del celular se cerraba. Las pruebas en navegador ahora escriben letra por letra en cada campo.

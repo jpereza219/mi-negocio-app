@@ -1,7 +1,9 @@
 import { ErrorDeNegocio } from '../errores';
 import type { Repositorio } from '../repositorio';
+import type { DatosIniciales } from '../../dominio/inicio';
 import type { Centavos, Negocio, Producto, Punto, Usuario } from '../../dominio/tipos';
 import { exigirDueno, nuevoId } from './comunes';
+import { registrarCompra } from './compras';
 
 const pinValido = (pin: string) => /^\d{4}$/.test(pin);
 
@@ -19,6 +21,48 @@ export async function crearNegocio(
   const dueno: Usuario = { id: nuevoId(), negocioId: negocio.id, nombre: d.dueno.trim(), rol: 'dueno', pin: d.pin, activo: true, creadoEn };
   await repo.guardar({ negocios: [negocio], puntos: [punto], usuarios: [dueno] });
   return { negocio, dueno, punto };
+}
+
+/**
+ * Crea de una vez el negocio con sus puntos, productos y vendedores.
+ * El inventario que se tiene hoy entra como una primera compra en el primer punto,
+ * para que el costo por unidad quede calculado desde el inicio.
+ */
+export async function crearNegocioCompleto(
+  repo: Repositorio, d: DatosIniciales, notaInventario: string, ahora = new Date(),
+): Promise<{ negocio: Negocio; dueno: Usuario; puntos: Punto[]; productos: Producto[] }> {
+  if (!d.negocio.trim() || !d.dueno.trim()) throw new ErrorDeNegocio('nombreObligatorio');
+  if (!pinValido(d.pin)) throw new ErrorDeNegocio('pinInvalido');
+  if (d.puntos.length === 0) throw new ErrorDeNegocio('puntoObligatorio');
+  if (d.productos.length === 0) throw new ErrorDeNegocio('productoObligatorio');
+  if ([...d.puntos, ...d.productos, ...d.vendedores].some((x) => !x.nombre.trim())) throw new ErrorDeNegocio('nombreObligatorio');
+  if (d.productos.some((p) => !(p.precio > 0))) throw new ErrorDeNegocio('precioObligatorio');
+  if (d.productos.some((p) => p.inventario > 0 && !(p.costoInventario > 0))) throw new ErrorDeNegocio('costoInventarioObligatorio');
+  if (d.vendedores.some((v) => !pinValido(v.pin))) throw new ErrorDeNegocio('pinInvalido');
+  if (d.vendedores.some((v) => !d.puntos[v.punto])) throw new ErrorDeNegocio('puntoObligatorio');
+
+  const creadoEn = ahora.toISOString();
+  const negocio: Negocio = {
+    id: nuevoId(), nombre: d.negocio.trim(), moneda: 'HNL', toleranciaInventarioPct: 1, inventarioInsuficiente: 'avisar', creadoEn,
+  };
+  const comun = { negocioId: negocio.id, activo: true, creadoEn };
+  const puntos: Punto[] = d.puntos.map((p) => ({ ...comun, id: nuevoId(), nombre: p.nombre.trim(), tipo: p.tipo, fondoInicial: 0 }));
+  const dueno: Usuario = { ...comun, id: nuevoId(), nombre: d.dueno.trim(), rol: 'dueno', pin: d.pin };
+  const vendedores: Usuario[] = d.vendedores.map((v) => ({ ...comun, id: nuevoId(), nombre: v.nombre.trim(), rol: 'vendedor', pin: v.pin, puntoId: puntos[v.punto].id }));
+  const productos: Producto[] = d.productos.map((p) => ({
+    ...comun, id: nuevoId(), nombre: p.nombre.trim(), unidad: p.unidad, precio: p.precio, umbralBajo: 0,
+    presentaciones: p.presentaciones.filter((x) => x.equivale > 0 && x.unidad !== p.unidad),
+  }));
+  await repo.guardar({
+    negocios: [negocio], puntos, usuarios: [dueno, ...vendedores], productos,
+    cambiosDePrecio: productos.map((p) => ({ id: nuevoId(), negocioId: negocio.id, productoId: p.id, anterior: 0, nuevo: p.precio, usuarioId: dueno.id, creadoEn })),
+  });
+  for (const [i, p] of d.productos.entries()) {
+    if (p.inventario > 0) {
+      await registrarCompra(repo, dueno, { puntoId: puntos[0].id, productoId: productos[i].id, cantidad: p.inventario, costoTotal: p.costoInventario, nota: notaInventario, ahora });
+    }
+  }
+  return { negocio, dueno, puntos, productos };
 }
 
 export async function guardarNegocio(repo: Repositorio, usuario: Usuario, negocio: Negocio) {

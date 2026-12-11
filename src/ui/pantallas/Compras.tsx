@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { registrarCompra, repo, useConsulta } from '../../datos';
-import { aUnidadBase, leerCantidad } from '../../dominio/cantidades';
+import { aUnidadBase, cantidadATexto, leerCantidad } from '../../dominio/cantidades';
 import { costoEnCentavos, costoTrasCompra } from '../../dominio/costo';
-import { formatearMonto, leerMonto } from '../../dominio/dinero';
+import { formatearMonto, leerMonto, montoATexto } from '../../dominio/dinero';
+import { masUsados } from '../../dominio/sugerencias';
 import { gananciaEstimadaDeCompra } from '../../dominio/ganancia';
 import { formatearDia, hoy } from '../../dominio/periodos';
 import { idExistencia, type Unidad } from '../../dominio/tipos';
@@ -56,8 +57,11 @@ export function NuevaCompra() {
   const navegar = useNavigate();
   const datos = useConsulta(async () => {
     const f = { negocioId: negocio.id };
-    const [productos, existencias] = await Promise.all([repo.listar('productos', f), repo.listar('existencias', f)]);
-    return { productos: productos.filter((p) => p.activo).sort((a, b) => a.nombre.localeCompare(b.nombre)), existencias };
+    const [productos, existencias, compras] = await Promise.all([repo.listar('productos', f), repo.listar('existencias', f), repo.listar('compras', f)]);
+    return {
+      productos: productos.filter((p) => p.activo).sort((a, b) => a.nombre.localeCompare(b.nombre)), existencias,
+      compras: compras.sort((a, b) => b.creadoEn.localeCompare(a.creadoEn)),
+    };
   }, [negocio.id]);
 
   const [dia, setDia] = useState(hoy());
@@ -85,6 +89,16 @@ export function NuevaCompra() {
   const existencia = datos.existencias.find((e) => e.id === idExistencia(puntoId, producto.id));
   const costoNuevo = costoTrasCompra(existencia?.cantidad ?? 0, existencia?.costo ?? 0, base, costoTotal);
 
+  const proveedores = masUsados(datos.compras.map((c) => c.proveedor));
+  const ultima = datos.compras.find((c) => c.productoId === producto.id);
+  const repetir = () => {
+    if (!ultima) return;
+    setUnidad(ultima.unidadEscrita === producto.unidad ? undefined : ultima.unidadEscrita);
+    setCantidad(cantidadATexto(ultima.cantidadEscrita));
+    setCosto(montoATexto(ultima.costoTotal));
+    setProveedor(ultima.proveedor ?? '');
+  };
+
   const revisar = () => {
     setError('');
     if (!puntoId) return setError(t.errores.puntoObligatorio);
@@ -105,10 +119,15 @@ export function NuevaCompra() {
 
   return (
     <Pantalla titulo={t.compras.nueva} volver>
-      <Campo etiqueta={t.comun.fecha} tipo="date" valor={dia} onCambio={(d) => d && setDia(d)} />
-      <Selector etiqueta={t.compras.puntoRecibe} valor={puntoId} onCambio={setPuntoId} opciones={puntos.map((p) => ({ valor: p.id, texto: p.nombre }))} />
-      <Selector etiqueta={t.comun.producto} valor={producto.id} onCambio={(id) => { setProductoId(id); setUnidad(undefined); }}
-        opciones={datos.productos.map((p) => ({ valor: p.id, texto: p.nombre }))} />
+      {datos.productos.length > 1 && (
+        <Opciones etiqueta={t.comun.producto} valor={producto.id} columnas={datos.productos.length > 2 ? 1 : 2}
+          onCambio={(id) => { setProductoId(id); setUnidad(undefined); }} opciones={datos.productos.map((p) => ({ valor: p.id, texto: p.nombre }))} />
+      )}
+      {ultima && (
+        <Boton variante="secundario" icono="repetir" onClick={repetir}>
+          {t.compras.repetir}: {cant(ultima.cantidadEscrita, ultima.unidadEscrita)} · {formatearMonto(ultima.costoTotal)}{ultima.proveedor ? ` · ${ultima.proveedor}` : ''}
+        </Boton>
+      )}
       {producto.presentaciones.length > 0 && (
         <Opciones etiqueta={t.compras.unidadDeCompra} valor={unidadCompra} onCambio={setUnidad}
           opciones={[producto.unidad, ...producto.presentaciones.map((p) => p.unidad)].map((u) => ({ valor: u, texto: unidadSingular(u) }))} />
@@ -116,7 +135,9 @@ export function NuevaCompra() {
       <CampoNumerico etiqueta={t.comun.cantidad} decimales={3} valor={cantidad} onCambio={setCantidad} mostrar={(v) => cant(leerCantidad(v) ?? 0, unidadCompra)}
         ayuda={presentacion && base > 0 ? t.compras.equivale(cant(base, producto.unidad)) : undefined} />
       <CampoNumerico etiqueta={t.compras.costoTotal} decimales={2} valor={costo} onCambio={setCosto} mostrar={(v) => formatearMonto(leerMonto(v) ?? 0)} />
-      <Campo etiqueta={t.compras.proveedor} opcional valor={proveedor} onCambio={setProveedor} maximo={60} />
+      <Campo etiqueta={t.compras.proveedor} opcional valor={proveedor} onCambio={setProveedor} maximo={60} sugerencias={proveedores} />
+      {puntos.length > 1 && <Selector etiqueta={t.compras.puntoRecibe} valor={puntoId} onCambio={setPuntoId} opciones={puntos.map((p) => ({ valor: p.id, texto: p.nombre }))} />}
+      <Campo etiqueta={t.comun.fecha} tipo="date" valor={dia} onCambio={(d) => d && setDia(d)} />
       <Campo etiqueta={t.compras.nota} opcional valor={nota} onCambio={setNota} maximo={120} />
       <CampoFoto etiqueta={t.compras.recibo} archivo={recibo} onCambio={setRecibo} />
       {error && !confirmar && <Aviso tipo="error">{error}</Aviso>}

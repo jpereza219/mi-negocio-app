@@ -1,18 +1,19 @@
 import { useState } from 'react';
 import { cierreDe, registrarVenta, repo, useConsulta } from '../../datos';
-import { aUnidadBase, leerCantidad, precioDePresentacion } from '../../dominio/cantidades';
+import { aUnidadBase, cantidadATexto, formatearNumero, leerCantidad, precioDePresentacion } from '../../dominio/cantidades';
 import { formatearMonto, leerMonto } from '../../dominio/dinero';
+import { masRepetidos } from '../../dominio/sugerencias';
 import { haySuficiente } from '../../dominio/inventario';
-import { hoy } from '../../dominio/periodos';
+import { hoy, sumarDias } from '../../dominio/periodos';
 import { cantidadPorMonto, totalPorCantidad } from '../../dominio/precio';
 import { FORMAS_PAGO, idExistencia, type Cliente, type FormaPago, type Negocio, type Unidad } from '../../dominio/tipos';
 import { useSesion } from '../../sesion/Sesion';
 import { t } from '../../textos/es';
 import {
-  Aviso, Boton, Campo, CampoFoto, Confirmacion, Dialogo, Fila, ImagenAdjunta, Opciones, Pantalla, Teclado, type NombreIcono,
+  Aviso, AvisoFlotante, Boton, Campo, CampoFoto, Confirmacion, Dialogo, Fila, ImagenAdjunta, Opciones, Pantalla, Teclado, ValoresRapidos, type NombreIcono,
 } from '../componentes';
 import { SelectorDePunto } from '../componentes/SelectorDePunto';
-import { cant, mensajeDeError, unidadSingular } from '../formato';
+import { cant, mensajeDeError, unidadPlural, unidadSingular } from '../formato';
 
 const ICONOS_PAGO: Record<FormaPago, NombreIcono> = {
   efectivo: 'efectivo', transferencia: 'transferencia', tarjeta: 'tarjeta', sinContacto: 'contacto', credito: 'credito', otro: 'otro',
@@ -28,11 +29,13 @@ export function Venta() {
   const datos = useConsulta(async () => {
     if (!punto) return null;
     const filtro = { negocioId: negocio.id };
-    const [productos, existencias, clientes, cierre] = await Promise.all([
+    const [productos, existencias, clientes, cierre, recientes] = await Promise.all([
       repo.listar('productos', filtro), repo.listar('existencias', filtro), repo.listar('clientes', filtro),
       cierreDe(repo, negocio.id, punto.id, dia),
+      repo.listar('ventas', { ...filtro, puntoId: punto.id, desde: sumarDias(dia, -30), hasta: dia }),
     ]);
     return {
+      recientes: recientes.filter((v) => !v.anulada),
       productos: productos.filter((p) => p.activo).sort((a, b) => a.nombre.localeCompare(b.nombre)),
       existencias, clientes: clientes.sort((a, b) => a.nombre.localeCompare(b.nombre)), cerrado: !!cierre,
     };
@@ -66,6 +69,17 @@ export function Venta() {
   const cantidad = escrito === null ? 0 : modo === 'cantidad' ? aUnidadBase(escrito, presentacion) : cantidadPorMonto(producto.precio, escrito);
   const total = escrito === null ? 0 : modo === 'cantidad' ? totalPorCantidad(producto.precio, cantidad) : escrito;
   const suficiente = haySuficiente(inventario, cantidad);
+
+  // Botones rápidos: los valores que más se repiten en las ventas recientes de este producto.
+  const delProducto = datos.recientes.filter((v) => v.productoId === producto.id);
+  const medios = (n: number) => n % 500 === 0;
+  const rapidos = modo === 'monto'
+    ? masRepetidos(delProducto.map((v) => v.total), [5000, 10000, 20000, 50000], 4, medios)
+        .map((n) => ({ clave: String(n / 100), texto: `L ${formatearNumero(n * 10)}` }))
+    : masRepetidos(
+        delProducto.map((v) => (presentacion ? Math.round((v.cantidad * 1000) / presentacion.equivale) : v.cantidad)),
+        presentacion ? [1000, 2000, 3000, 5000] : [1000, 5000, 10000, 20000], 4, medios,
+      ).map((n) => ({ clave: cantidadATexto(n), texto: formatearNumero(n) }));
 
   const limpiar = () => { setError(''); setExito(''); };
   const pedirConfirmacion = () => {
@@ -124,6 +138,8 @@ export function Venta() {
         </p>
       </div>
 
+      <ValoresRapidos etiqueta={modo === 'cantidad' ? t.venta.cantidadesRapidas(unidadPlural(unidadVenta)) : t.venta.montosRapidos}
+        valores={rapidos} onElegir={(v) => { setTexto(v); limpiar(); }} />
       <Teclado valor={texto} onCambio={(v) => { setTexto(v); limpiar(); }} decimales={modo === 'cantidad' ? 3 : 2} />
 
       <Boton variante="secundario" icono={ICONOS_PAGO[formaPago]} onClick={() => setDialogo('pago')}>
@@ -145,7 +161,7 @@ export function Venta() {
       )}
 
       {error && <Aviso tipo="error">{error}</Aviso>}
-      {exito && <Aviso tipo="exito">{exito}</Aviso>}
+      <AvisoFlotante texto={exito} onCerrar={() => setExito('')} />
       <Boton icono="ok" disabled={datos.cerrado} onClick={pedirConfirmacion}>{t.venta.registrar}</Boton>
 
       {dialogo === 'pago' && (

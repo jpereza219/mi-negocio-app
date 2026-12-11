@@ -6,16 +6,19 @@ import { Aviso, Boton } from './base';
 export function Dialogo({ titulo, onCerrar, children, completa }: { titulo: string; onCerrar: () => void; children: ReactNode; completa?: boolean }) {
   const id = useId();
   const ref = useRef<HTMLDivElement>(null);
+  const cerrar = useRef(onCerrar);
+  cerrar.current = onCerrar;
+  // Solo al abrir: si el foco se moviera en cada cambio, el teclado del celular se cerraría al escribir.
   useEffect(() => {
     ref.current?.focus();
-    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') onCerrar(); };
+    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') cerrar.current(); };
     document.addEventListener('keydown', tecla);
     return () => document.removeEventListener('keydown', tecla);
-  }, [onCerrar]);
+  }, []);
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 flex items-end sm:items-center justify-center">
+    <div className="fixed inset-0 z-50 bg-black/70 flex items-end sm:items-center justify-center aparece">
       <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1}
-        className={`bg-slate-50 w-full max-w-md overflow-y-auto p-4 flex flex-col gap-3 outline-none
+        className={`sube bg-slate-50 w-full max-w-md overflow-y-auto p-4 flex flex-col gap-3 outline-none
           ${completa ? 'h-full' : 'max-h-[94dvh] rounded-t-3xl sm:rounded-3xl'}`}>
         <h2 id={id} className="text-xl font-bold">{titulo}</h2>
         {children}

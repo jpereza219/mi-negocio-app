@@ -1,13 +1,14 @@
 import { useState } from 'react';
-import { crearNegocio, repo, useConsulta } from '../../datos';
+import { repo, useConsulta } from '../../datos';
 import { cargarEjemplo } from '../../datos/ejemplo';
 import type { Negocio, Usuario } from '../../dominio/tipos';
 import { t } from '../../textos/es';
-import { Aviso, Boton, Campo, ElementoLista, Encabezado, Teclado } from '../componentes';
+import { Aviso, Boton, ElementoLista, Encabezado, Teclado } from '../componentes';
 import { SelectorDeTema } from '../componentes/SelectorDeTema';
 import { mensajeDeError } from '../formato';
+import { Asistente } from './Asistente';
 
-type Paso = { tipo: 'inicio' } | { tipo: 'nuevo' } | { tipo: 'usuarios'; negocio: Negocio } | { tipo: 'pin'; negocio: Negocio; usuario: Usuario };
+type Paso = { tipo: 'inicio' } | { tipo: 'nuevo'; archivo?: boolean } | { tipo: 'usuarios'; negocio: Negocio } | { tipo: 'pin'; negocio: Negocio; usuario: Usuario };
 
 /** Pantalla de entrada: elegir negocio y usuario, y escribir el PIN. */
 export function Entrada({ onEntrar }: { onEntrar: (u: Usuario) => void }) {
@@ -15,7 +16,7 @@ export function Entrada({ onEntrar }: { onEntrar: (u: Usuario) => void }) {
   const [paso, setPaso] = useState<Paso>({ tipo: 'inicio' });
   if (!negocios) return null;
 
-  if (paso.tipo === 'nuevo') return <NuevoNegocio onListo={onEntrar} onVolver={() => setPaso({ tipo: 'inicio' })} />;
+  if (paso.tipo === 'nuevo') return <Asistente onListo={onEntrar} desdeArchivo={paso.archivo} onSalir={() => setPaso({ tipo: 'inicio' })} />;
   if (paso.tipo === 'pin') return <Pin usuario={paso.usuario} onEntrar={onEntrar} onVolver={() => setPaso({ tipo: 'usuarios', negocio: paso.negocio })} />;
 
   const unico = negocios.length === 1 ? negocios[0] : undefined;
@@ -34,6 +35,8 @@ export function Entrada({ onEntrar }: { onEntrar: (u: Usuario) => void }) {
             <h2 className="text-2xl font-bold">{t.entrada.bienvenida}</h2>
             <p className="text-lg">{t.entrada.descripcion}</p>
             <Boton icono="tienda" onClick={() => setPaso({ tipo: 'nuevo' })}>{t.entrada.crearNegocio}</Boton>
+            <p className="text-sm text-slate-700">{t.entrada.crearAyuda}</p>
+            <Boton variante="secundario" icono="archivo" onClick={() => setPaso({ tipo: 'nuevo', archivo: true })}>{t.entrada.desdeArchivo}</Boton>
             <CargarEjemplo />
           </>
         ) : (
@@ -114,29 +117,6 @@ function Pin({ usuario, onEntrar, onVolver }: { usuario: Usuario; onEntrar: (u: 
         </div>
         {error && <Aviso tipo="error">{t.entrada.pinIncorrecto}</Aviso>}
         <Teclado valor={pin} onCambio={escribir} decimales={0} maxEnteros={4} />
-      </main>
-    </div>
-  );
-}
-
-function NuevoNegocio({ onListo, onVolver }: { onListo: (u: Usuario) => void; onVolver: () => void }) {
-  const [f, setF] = useState({ negocio: '', punto: '', dueno: '', pin: '' });
-  const [error, setError] = useState('');
-  const crear = async () => {
-    try {
-      onListo((await crearNegocio(repo, f)).dueno);
-    } catch (e) { setError(mensajeDeError(e)); }
-  };
-  return (
-    <div className="min-h-dvh max-w-md mx-auto flex flex-col">
-      <Encabezado titulo={t.entrada.nuevoTitulo} volver={onVolver} />
-      <main className="p-4 flex flex-col gap-3">
-        <Campo etiqueta={t.entrada.nombreNegocio} valor={f.negocio} onCambio={(negocio) => setF({ ...f, negocio })} />
-        <Campo etiqueta={t.entrada.nombrePunto} ayuda={t.entrada.nombrePuntoAyuda} valor={f.punto} onCambio={(punto) => setF({ ...f, punto })} />
-        <Campo etiqueta={t.entrada.nombreDueno} valor={f.dueno} onCambio={(dueno) => setF({ ...f, dueno })} />
-        <Campo etiqueta={t.entrada.pin} tipo="tel" maximo={4} valor={f.pin} onCambio={(pin) => setF({ ...f, pin: pin.replace(/\D/g, '') })} />
-        {error && <Aviso tipo="error">{error}</Aviso>}
-        <Boton icono="ok" onClick={crear}>{t.entrada.crear}</Boton>
       </main>
     </div>
   );

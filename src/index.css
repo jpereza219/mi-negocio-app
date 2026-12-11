@@ -53,3 +53,19 @@ body { margin: 0; background: var(--color-fondo); color: var(--color-slate-900);
 :focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
 button { touch-action: manipulation; }
 input, select, textarea { font-size: 1rem; }
+
+/* Sensación de botón real: borde inferior que se hunde al tocar. */
+button, a, label, summary { -webkit-tap-highlight-color: transparent; }
+.relieve { box-shadow: 0 3px 0 var(--relieve, var(--color-slate-400)); transition: transform 70ms ease-out, box-shadow 70ms ease-out, filter 70ms; }
+.relieve:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 0 0 transparent; }
+html.oscuro .relieve { --relieve: #0b1120; }
+html.oscuro .relieve[class*="--relieve"] { --relieve: rgb(0 0 0 / 0.55); }
+
+@keyframes sube { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes aparece { from { opacity: 0; } to { opacity: 1; } }
+.sube { animation: sube 180ms ease-out; }
+.aparece { animation: aparece 140ms ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .sube, .aparece { animation: none; }
+  .relieve { transition: none; }
+}
