@@ -23,7 +23,7 @@ export function GraficoDeBarras({ datos }: { datos: { dia: Dia; total: Centavos 
         {formatearDia(sel.dia)}: {formatearMonto(sel.total)}
       </p>
       <svg viewBox={`0 0 ${ANCHO} ${ALTO}`} className="w-full" role="img" aria-label={t.panel.graficoDescripcion(datos.length, formatearMonto(total))}>
-        <line x1="0" x2={ANCHO} y1={BASE + 0.5} y2={BASE + 0.5} stroke="#94a3b8" strokeWidth="1" />
+        <line x1="0" x2={ANCHO} y1={BASE + 0.5} y2={BASE + 0.5} className="stroke-slate-400" strokeWidth="1" />
         {datos.map((d, i) => {
           const alto = d.total > 0 ? Math.max(3, (d.total / maximo) * (BASE - 6)) : 0;
           const x = i * paso + (paso - anchoBarra) / 2;
@@ -33,19 +33,19 @@ export function GraficoDeBarras({ datos }: { datos: { dia: Dia; total: Centavos 
               {/* Zona de toque más grande que la barra */}
               <rect x={i * paso} y="0" width={paso} height={BASE} fill="transparent" />
               {alto > 0 && (
-                <path fill={d.dia === sel.dia ? '#1e3a8a' : '#2563eb'}
+                <path className={d.dia === sel.dia ? 'fill-barra-elegida' : 'fill-barra'}
                   d={`M${x},${BASE} V${BASE - alto + r} Q${x},${BASE - alto} ${x + r},${BASE - alto} H${x + anchoBarra - r} Q${x + anchoBarra},${BASE - alto} ${x + anchoBarra},${BASE - alto + r} V${BASE} Z`} />
               )}
             </g>
           );
         })}
-        <text x="0" y={ALTO - 4} fontSize="11" fill="#334155">{formatearDia(datos[0].dia).slice(0, 5)}</text>
+        <text x="0" y={ALTO - 4} fontSize="11" className="fill-slate-700">{formatearDia(datos[0].dia).slice(0, 5)}</text>
         {datos.length > 1 && (
-          <text x={ANCHO} y={ALTO - 4} fontSize="11" fill="#334155" textAnchor="end">{formatearDia(datos[datos.length - 1].dia).slice(0, 5)}</text>
+          <text x={ANCHO} y={ALTO - 4} fontSize="11" className="fill-slate-700" textAnchor="end">{formatearDia(datos[datos.length - 1].dia).slice(0, 5)}</text>
         )}
       </svg>
       <details>
-        <summary className="min-h-12 flex items-center text-blue-800 underline font-semibold">{t.panel.verTabla}</summary>
+        <summary className="min-h-12 flex items-center text-enlace underline font-semibold">{t.panel.verTabla}</summary>
         <table className="w-full text-sm">
           <thead><tr><th className="text-left font-semibold py-1">{t.comun.fecha}</th><th className="text-right font-semibold">{t.panel.totalVendido}</th></tr></thead>
           <tbody>

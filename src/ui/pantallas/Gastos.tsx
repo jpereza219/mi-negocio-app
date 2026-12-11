@@ -44,7 +44,7 @@ export function Gastos() {
       {gastos?.length === 0 && <p className="text-slate-700 text-center py-4">{t.gastos.sinGastos}</p>}
       <ul className="flex flex-col gap-2">
         {gastos?.slice(0, 80).map((g) => (
-          <li key={g.id} className="bg-white rounded-xl border border-slate-300 p-3">
+          <li key={g.id} className="bg-superficie rounded-xl border border-slate-300 p-3">
             <div className="flex justify-between gap-2 font-semibold">
               <span className="min-w-0 break-words">{g.concepto}</span>
               <span className="tabular-nums shrink-0">{formatearMonto(g.monto)}</span>

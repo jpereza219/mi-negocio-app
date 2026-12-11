@@ -49,7 +49,7 @@ export function Cierres() {
 export function ResumenDeCierre({ cierre, punto, onClick }: { cierre: Cierre; punto?: string; onClick: () => void }) {
   const alerta = cierre.inventario.some((m) => m.alerta && !m.ajusteId);
   return (
-    <button type="button" onClick={onClick} className="w-full text-left bg-white rounded-xl border border-slate-300 p-3 active:bg-slate-100">
+    <button type="button" onClick={onClick} className="w-full text-left bg-superficie rounded-xl border border-slate-300 p-3 active:bg-slate-100">
       <span className="flex justify-between gap-2 font-semibold">
         <span>{formatearDia(cierre.dia)} · {punto}</span>
         <span className="tabular-nums">{formatearMonto(cierre.totalVendido)}</span>

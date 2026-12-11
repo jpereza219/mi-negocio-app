@@ -5,11 +5,11 @@ import { Icono, type NombreIcono } from './Icono';
 
 type Variante = 'primario' | 'secundario' | 'peligro' | 'exito' | 'plano';
 const ESTILOS: Record<Variante, string> = {
-  primario: 'bg-blue-700 text-white active:bg-blue-900',
-  exito: 'bg-green-700 text-white active:bg-green-900',
-  peligro: 'bg-red-700 text-white active:bg-red-900',
-  secundario: 'bg-white text-slate-900 border-2 border-slate-400 active:bg-slate-200',
-  plano: 'bg-transparent text-blue-800 underline active:bg-slate-200',
+  primario: 'bg-blue-700 text-white active:brightness-90',
+  exito: 'bg-green-700 text-white active:brightness-90',
+  peligro: 'bg-red-700 text-white active:brightness-90',
+  secundario: 'bg-superficie text-slate-900 border-2 border-slate-400 active:bg-slate-200',
+  plano: 'bg-transparent text-enlace underline active:bg-slate-200',
 };
 
 interface PropsBoton extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -35,7 +35,7 @@ const AVISOS: Record<TipoAviso, { clase: string; icono: NombreIcono }> = {
   error: { clase: 'bg-red-50 border-red-700 text-red-900', icono: 'error' },
   alerta: { clase: 'bg-red-50 border-red-700 text-red-900', icono: 'alerta' },
   exito: { clase: 'bg-green-50 border-green-700 text-green-900', icono: 'ok' },
-  info: { clase: 'bg-white border-slate-400 text-slate-900', icono: 'info' },
+  info: { clase: 'bg-superficie border-slate-400 text-slate-900', icono: 'info' },
 };
 
 /** Mensaje con ícono y texto: el color nunca es la única señal. */
@@ -51,7 +51,7 @@ export function Aviso({ tipo, children }: { tipo: TipoAviso; children: ReactNode
 }
 
 export function Tarjeta({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <section className={`bg-white rounded-2xl border border-slate-300 p-4 ${className}`}>{children}</section>;
+  return <section className={`bg-superficie rounded-2xl border border-slate-300 p-4 ${className}`}>{children}</section>;
 }
 
 export function Titulo({ children }: { children: ReactNode }) {
@@ -90,7 +90,7 @@ export function Campo({ etiqueta, valor, onCambio, ayuda, opcional, tipo = 'text
       </label>
       <input id={id} type={tipo} value={valor} maxLength={maximo} onChange={(e) => onCambio(e.target.value)}
         aria-describedby={ayuda ? `${id}-a` : undefined} autoComplete="off"
-        className="w-full min-h-12 px-3 rounded-xl border-2 border-slate-400 bg-white" />
+        className="w-full min-h-12 px-3 rounded-xl border-2 border-slate-400 bg-superficie" />
       {ayuda && <p id={`${id}-a`} className="text-sm text-slate-600 mt-1">{ayuda}</p>}
     </div>
   );
@@ -104,7 +104,7 @@ export function Selector<T extends string>({ etiqueta, valor, onCambio, opciones
     <div>
       <label htmlFor={id} className="block font-semibold mb-1">{etiqueta}</label>
       <select id={id} value={valor} onChange={(e) => onCambio(e.target.value as T)}
-        className="w-full min-h-12 px-3 rounded-xl border-2 border-slate-400 bg-white">
+        className="w-full min-h-12 px-3 rounded-xl border-2 border-slate-400 bg-superficie">
         {opciones.map((o) => <option key={o.valor} value={o.valor}>{o.texto}</option>)}
       </select>
     </div>
@@ -126,7 +126,7 @@ export function Opciones<T extends string>({ etiqueta, valor, onCambio, opciones
           return (
             <button key={o.valor} type="button" aria-pressed={elegida} onClick={() => onCambio(o.valor)}
               className={`min-h-12 px-2 py-1.5 rounded-xl border-2 font-semibold flex items-center justify-center gap-1.5 text-center leading-tight
-                ${elegida ? 'bg-blue-700 border-blue-700 text-white' : 'bg-white border-slate-400 text-slate-900'}`}>
+                ${elegida ? 'bg-blue-700 border-blue-700 text-white' : 'bg-superficie border-slate-400 text-slate-900'}`}>
               {elegida ? <Icono nombre="ok" className="size-5" /> : o.icono && <Icono nombre={o.icono} className="size-5" />}
               <span className="min-w-0 break-words">{o.texto}</span>
             </button>
@@ -143,7 +143,7 @@ export function ElementoLista({ titulo, detalle, derecha, onClick, icono }: {
 }) {
   const contenido = (
     <>
-      {icono && <Icono nombre={icono} className="size-6 text-blue-800" />}
+      {icono && <Icono nombre={icono} className="size-6 text-enlace" />}
       <span className="min-w-0 flex-1 text-left">
         <span className="block font-semibold break-words">{titulo}</span>
         {detalle && <span className="block text-sm text-slate-700 break-words">{detalle}</span>}
@@ -152,7 +152,7 @@ export function ElementoLista({ titulo, detalle, derecha, onClick, icono }: {
       {onClick && <Icono nombre="siguiente" className="size-5 text-slate-500" />}
     </>
   );
-  const clase = 'w-full min-h-14 flex items-center gap-3 px-4 py-2 bg-white border border-slate-300 rounded-xl';
+  const clase = 'w-full min-h-14 flex items-center gap-3 px-4 py-2 bg-superficie border border-slate-300 rounded-xl';
   return onClick
     ? <button type="button" onClick={onClick} className={`${clase} active:bg-slate-100`}>{contenido}</button>
     : <div className={clase}>{contenido}</div>;
@@ -177,7 +177,7 @@ export function CampoFoto({ etiqueta, archivo, onCambio }: { etiqueta: string; a
       <p className="font-semibold mb-1">{etiqueta} <span className="font-normal text-slate-600">({t.comun.opcional})</span></p>
       {url && <img src={url} alt={etiqueta} className="max-h-40 rounded-xl border border-slate-300 mb-2" />}
       <div className="flex gap-2">
-        <label htmlFor={id} className="flex-1 min-h-12 px-4 rounded-xl border-2 border-slate-400 bg-white font-semibold
+        <label htmlFor={id} className="flex-1 min-h-12 px-4 rounded-xl border-2 border-slate-400 bg-superficie font-semibold
           flex items-center justify-center gap-2 cursor-pointer has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-amber-500">
           <Icono nombre="foto" />{archivo ? t.comun.cambiarFoto : t.comun.agregarFoto}
           <input id={id} type="file" accept="image/*" className="sr-only"

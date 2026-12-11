@@ -30,7 +30,7 @@ export function Compras() {
           if (!p) return null;
           const ganancia = gananciaEstimadaDeCompra(c);
           return (
-            <li key={c.id} className="bg-white rounded-xl border border-slate-300 p-3">
+            <li key={c.id} className="bg-superficie rounded-xl border border-slate-300 p-3">
               <div className="flex justify-between gap-2 font-semibold">
                 <span className="min-w-0 break-words">{p.nombre} · {cant(c.cantidadEscrita, c.unidadEscrita)}</span>
                 <span className="tabular-nums shrink-0">{formatearMonto(c.costoTotal)}</span>
@@ -42,7 +42,7 @@ export function Compras() {
               <Fila etiqueta={t.compras.costoNuevo(unidadSingular(p.unidad))} valor={formatearMonto(costoEnCentavos(c.costoDespues))} />
               <Fila etiqueta={t.compras.gananciaEstimada} valor={formatearMonto(ganancia)} tono={ganancia < 0 ? 'rojo' : 'verde'} />
               {c.nota && <p className="text-sm text-slate-700">{t.compras.nota}: {c.nota}</p>}
-              {c.reciboAdjuntoId && <details><summary className="text-blue-800 underline min-h-12 flex items-center">{t.comun.verFoto}</summary><ImagenAdjunta id={c.reciboAdjuntoId} alt={t.compras.recibo} /></details>}
+              {c.reciboAdjuntoId && <details><summary className="text-enlace underline min-h-12 flex items-center">{t.comun.verFoto}</summary><ImagenAdjunta id={c.reciboAdjuntoId} alt={t.compras.recibo} /></details>}
             </li>
           );
         })}

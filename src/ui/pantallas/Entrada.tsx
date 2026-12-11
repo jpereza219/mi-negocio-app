@@ -4,6 +4,7 @@ import { cargarEjemplo } from '../../datos/ejemplo';
 import type { Negocio, Usuario } from '../../dominio/tipos';
 import { t } from '../../textos/es';
 import { Aviso, Boton, Campo, ElementoLista, Encabezado, Teclado } from '../componentes';
+import { SelectorDeTema } from '../componentes/SelectorDeTema';
 import { mensajeDeError } from '../formato';
 
 type Paso = { tipo: 'inicio' } | { tipo: 'nuevo' } | { tipo: 'usuarios'; negocio: Negocio } | { tipo: 'pin'; negocio: Negocio; usuario: Usuario };
@@ -44,6 +45,7 @@ export function Entrada({ onEntrar }: { onEntrar: (u: Usuario) => void }) {
             <Boton variante="secundario" icono="agregar" onClick={() => setPaso({ tipo: 'nuevo' })}>{t.entrada.otroNegocio}</Boton>
           </>
         )}
+        <SelectorDeTema />
       </main>
     </div>
   );
@@ -84,6 +86,7 @@ function Usuarios({ negocio, onElegir, onVolver, onNuevo }: { negocio: Negocio; 
             detalle={[t.roles[u.rol], punto].filter(Boolean).join(' · ')} onClick={() => onElegir(u)} />;
         })}
         {!onVolver && <Boton variante="plano" onClick={onNuevo}>{t.entrada.otroNegocio}</Boton>}
+        <SelectorDeTema />
       </main>
     </div>
   );
@@ -106,7 +109,7 @@ function Pin({ usuario, onEntrar, onVolver }: { usuario: Usuario; onEntrar: (u: 
         <h2 className="text-xl font-bold text-center">{t.entrada.escribaPin}</h2>
         <div role="status" aria-label={t.entrada.digitosEscritos(pin.length)} className="flex justify-center gap-4 py-2">
           {[0, 1, 2, 3].map((i) => (
-            <span key={i} className={`size-6 rounded-full border-2 border-slate-700 ${i < pin.length ? 'bg-slate-800' : 'bg-white'}`} />
+            <span key={i} className={`size-6 rounded-full border-2 border-slate-700 ${i < pin.length ? 'bg-slate-800' : 'bg-superficie'}`} />
           ))}
         </div>
         {error && <Aviso tipo="error">{t.entrada.pinIncorrecto}</Aviso>}

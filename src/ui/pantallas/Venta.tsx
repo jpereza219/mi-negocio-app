@@ -105,7 +105,7 @@ export function Venta() {
       <Opciones oculta etiqueta={t.venta.titulo} valor={modo} onCambio={(m) => { setModo(m); setTexto(''); limpiar(); }}
         opciones={[{ valor: 'cantidad', texto: t.venta.porCantidad }, { valor: 'monto', texto: t.venta.porMonto }]} />
 
-      <div aria-live="polite" className="bg-white rounded-2xl border-2 border-blue-700 px-4 py-2 text-right">
+      <div aria-live="polite" className="bg-superficie rounded-2xl border-2 border-blue-700 px-4 py-2 text-right">
         <p className="text-sm text-slate-700 text-left">
           {producto.nombre} · {t.venta.precioPor(formatearMonto(precioMostrado), unidadSingular(unidadVenta))}
         </p>
@@ -191,7 +191,7 @@ function ElegirCliente({ clientes, obligatorio, onElegir, onCerrar }: {
           {c.nombre}{c.telefono ? ` · ${c.telefono}` : ''}
         </Boton>
       ))}
-      <div className="bg-white rounded-2xl border border-slate-300 p-3 flex flex-col gap-2">
+      <div className="bg-superficie rounded-2xl border border-slate-300 p-3 flex flex-col gap-2">
         <h3 className="font-bold">{t.venta.clienteNuevo}</h3>
         <Campo etiqueta={t.comun.nombre} valor={nombre} onCambio={setNombre} maximo={60} />
         <Campo etiqueta={t.comun.telefono} opcional tipo="tel" valor={telefono} onCambio={setTelefono} maximo={20} />
@@ -211,7 +211,7 @@ function DatosDePago({ negocio, total, onCerrar }: { negocio: Negocio; total: nu
   return (
     <Dialogo completa titulo={t.venta.datosDePago} onCerrar={onCerrar}>
       {!d ? <Aviso tipo="info">{t.venta.sinDatosDePago}</Aviso> : (
-        <div className="bg-white rounded-2xl border border-slate-300 p-4 flex flex-col gap-3 text-center">
+        <div className="bg-superficie rounded-2xl border border-slate-300 p-4 flex flex-col gap-3 text-center">
           {total > 0 && <Dato etiqueta={t.venta.montoAPagar} valor={formatearMonto(total)} grande />}
           <Dato etiqueta={t.venta.banco} valor={d.banco} />
           <Dato etiqueta={t.venta.tipoCuenta} valor={d.tipoCuenta} />

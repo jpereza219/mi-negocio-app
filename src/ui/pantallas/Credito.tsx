@@ -40,7 +40,7 @@ export function Credito() {
       ))}
       {sinSaldo.length > 0 && (
         <details>
-          <summary className="min-h-12 flex items-center font-semibold text-blue-800 underline">{t.credito.todosLosClientes} ({sinSaldo.length})</summary>
+          <summary className="min-h-12 flex items-center font-semibold text-enlace underline">{t.credito.todosLosClientes} ({sinSaldo.length})</summary>
           <div className="flex flex-col gap-2 mt-2">
             {sinSaldo.map((c) => <ElementoLista key={c.id} titulo={c.nombre} detalle={c.telefono} onClick={() => navegar(`/credito/${c.id}`)} />)}
           </div>

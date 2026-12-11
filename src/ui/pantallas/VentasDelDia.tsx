@@ -8,6 +8,7 @@ import type { Producto, Venta } from '../../dominio/tipos';
 import { useSesion } from '../../sesion/Sesion';
 import { t } from '../../textos/es';
 import { Aviso, Boton, Campo, CampoNumerico, Confirmacion, Dialogo, Etiqueta, Fila, ImagenAdjunta, Pantalla, Tarjeta, Titulo } from '../componentes';
+import { SelectorDeTema } from '../componentes/SelectorDeTema';
 import { SelectorDePunto } from '../componentes/SelectorDePunto';
 import { cant, mensajeDeError } from '../formato';
 
@@ -63,7 +64,7 @@ export function VentasDelDia() {
           const p = producto(v.productoId);
           const cliente = datos.clientes.find((c) => c.id === v.clienteId)?.nombre;
           return (
-            <li key={v.id} className={`bg-white rounded-xl border border-slate-300 p-3 ${v.anulada ? 'opacity-80' : ''}`}>
+            <li key={v.id} className={`bg-superficie rounded-xl border border-slate-300 p-3 ${v.anulada ? 'opacity-80' : ''}`}>
               <div className="flex justify-between gap-2">
                 <span className="font-semibold min-w-0 break-words">{p?.nombre} · {p && cant(v.cantidad, p.unidad)}</span>
                 <span className={`font-bold tabular-nums shrink-0 ${v.anulada ? 'line-through text-slate-600' : ''}`}>{formatearMonto(v.total)}</span>
@@ -72,7 +73,7 @@ export function VentasDelDia() {
                 {formatearHora(v.creadoEn)} · {t.formasPago[v.formaPago]}
                 {v.referencia ? ` · ${v.referencia}` : ''}{cliente ? ` · ${cliente}` : ''}{esDueno ? ` · ${nombre(v.usuarioId)}` : ''}
               </p>
-              {v.capturaAdjuntoId && <details className="mt-1"><summary className="text-blue-800 underline min-h-12 flex items-center">{t.comun.verFoto}</summary><ImagenAdjunta id={v.capturaAdjuntoId} alt={t.venta.captura} /></details>}
+              {v.capturaAdjuntoId && <details className="mt-1"><summary className="text-enlace underline min-h-12 flex items-center">{t.comun.verFoto}</summary><ImagenAdjunta id={v.capturaAdjuntoId} alt={t.venta.captura} /></details>}
               {v.anulada ? (
                 <p className="mt-1"><Etiqueta tono="rojo" icono="error">{t.miDia.anulada}</Etiqueta> <span className="text-sm">{t.miDia.motivo(v.anulada.motivo)}</span></p>
               ) : !datos.cerrado ? (
@@ -101,6 +102,8 @@ export function VentasDelDia() {
           })}
         </Tarjeta>
       )}
+
+      {!esDueno && <SelectorDeTema />}
 
       {anular && <Anular venta={anular} producto={producto(anular.productoId)} onCerrar={() => setAnular(undefined)}
         onListo={async (motivo) => { await anularVenta(repo, usuario, anular.id, motivo); setAnular(undefined); setExito(t.miDia.ventaAnulada); }} />}

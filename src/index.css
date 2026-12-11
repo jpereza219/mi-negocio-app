@@ -1,7 +1,55 @@
 @import "tailwindcss";
 
-html { font-size: 17px; -webkit-text-size-adjust: 100%; }
-body { margin: 0; background: #f1f5f9; color: #0f172a; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overscroll-behavior-y: none; }
+/* Colores con nombre propio, para que cambien entre el modo claro y el oscuro. */
+@theme {
+  --color-fondo: #f1f5f9;
+  --color-superficie: #ffffff;
+  --color-enlace: #1e40af;
+  --color-barra: #2563eb;
+  --color-barra-elegida: #1e3a8a;
+}
+
+/*
+ * Modo oscuro: se cambian los valores de la paleta, no las clases de cada pantalla.
+ * Los botones azules, verdes y rojos con texto blanco se conservan iguales.
+ * Todos los pares de texto y fondo mantienen un contraste alto.
+ */
+html.oscuro {
+  color-scheme: dark;
+  --color-fondo: #0b1120;
+  --color-superficie: #1e293b;
+  --color-enlace: #93c5fd;
+  --color-barra: #60a5fa;
+  --color-barra-elegida: #dbeafe;
+
+  --color-slate-50: #0f172a;
+  --color-slate-100: #263449;
+  --color-slate-200: #334155;
+  --color-slate-300: #475569;
+  --color-slate-400: #7c8ba1;
+  --color-slate-500: #a3b1c6;
+  --color-slate-600: #cbd5e1;
+  --color-slate-700: #d5dde8;
+  --color-slate-800: #e2e8f0;
+  --color-slate-900: #f8fafc;
+
+  --color-blue-50: #1e3a8a;
+  --color-green-50: #052e16;
+  --color-green-100: #14532d;
+  --color-green-800: #86efac;
+  --color-green-900: #bbf7d0;
+  --color-red-50: #450a0a;
+  --color-red-100: #7f1d1d;
+  --color-red-800: #fca5a5;
+  --color-red-900: #fecaca;
+}
+/* En oscuro, los bordes de aviso y de campo activo se aclaran para que se distingan. */
+html.oscuro .border-green-700 { border-color: #4ade80; }
+html.oscuro .border-red-700 { border-color: #f87171; }
+html.oscuro .border-blue-700:not(.bg-blue-700) { border-color: #60a5fa; }
+
+html { font-size: 17px; -webkit-text-size-adjust: 100%; color-scheme: light; }
+body { margin: 0; background: var(--color-fondo); color: var(--color-slate-900); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overscroll-behavior-y: none; }
 :focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
 button { touch-action: manipulation; }
 input, select, textarea { font-size: 1rem; }

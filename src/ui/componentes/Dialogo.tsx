@@ -13,7 +13,7 @@ export function Dialogo({ titulo, onCerrar, children, completa }: { titulo: stri
     return () => document.removeEventListener('keydown', tecla);
   }, [onCerrar]);
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/70 flex items-end sm:items-center justify-center">
+    <div className="fixed inset-0 z-50 bg-black/70 flex items-end sm:items-center justify-center">
       <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1}
         className={`bg-slate-50 w-full max-w-md overflow-y-auto p-4 flex flex-col gap-3 outline-none
           ${completa ? 'h-full' : 'max-h-[94dvh] rounded-t-3xl sm:rounded-3xl'}`}>
@@ -31,7 +31,7 @@ export function Confirmacion({ titulo, children, onConfirmar, onCancelar, textoC
 }) {
   return (
     <Dialogo titulo={titulo} onCerrar={onCancelar}>
-      <div className="bg-white rounded-2xl border border-slate-300 px-4 py-2 divide-y divide-slate-200">{children}</div>
+      <div className="bg-superficie rounded-2xl border border-slate-300 px-4 py-2 divide-y divide-slate-200">{children}</div>
       {error && <Aviso tipo="error">{error}</Aviso>}
       <Boton icono="ok" variante={variante} disabled={ocupado} onClick={onConfirmar}>{textoConfirmar}</Boton>
       <Boton variante="secundario" onClick={onCancelar}>{t.comun.cancelar}</Boton>

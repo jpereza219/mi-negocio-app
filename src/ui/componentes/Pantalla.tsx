@@ -11,7 +11,7 @@ export function Encabezado({ titulo, volver, derecha }: { titulo: string; volver
     <header className="bg-blue-800 text-white px-2 min-h-14 flex items-center gap-1 sticky top-0 z-10">
       {volver && (
         <button type="button" onClick={typeof volver === 'function' ? volver : () => navegar(-1)}
-          className="min-h-12 px-2 flex items-center gap-1 font-semibold rounded-lg active:bg-blue-950">
+          className="min-h-12 px-2 flex items-center gap-1 font-semibold rounded-lg active:brightness-75">
           <Icono nombre="volver" /><span>{t.comun.volver}</span>
         </button>
       )}
@@ -25,7 +25,7 @@ function Enlace({ a, icono, texto }: { a: string; icono: NombreIcono; texto: str
   return (
     <NavLink to={a} className={({ isActive }) =>
       `flex-1 min-h-14 flex flex-col items-center justify-center gap-0.5 text-sm font-semibold border-t-4
-       ${isActive ? 'border-blue-700 text-blue-800 bg-blue-50' : 'border-transparent text-slate-700'}`}>
+       ${isActive ? 'border-blue-700 text-enlace bg-blue-50' : 'border-transparent text-slate-700'}`}>
       <Icono nombre={icono} /><span>{texto}</span>
     </NavLink>
   );
@@ -36,7 +36,7 @@ export function BarraInferior() {
   const { esDueno } = useSesion();
   return (
     <nav aria-label={t.nav.principal}
-      className="fixed bottom-0 inset-x-0 z-20 bg-white border-t border-slate-400 pb-[env(safe-area-inset-bottom)]">
+      className="fixed bottom-0 inset-x-0 z-20 bg-superficie border-t border-slate-400 pb-[env(safe-area-inset-bottom)]">
       <div className="max-w-md mx-auto flex">
         <Enlace a="/venta" icono="venta" texto={t.nav.venta} />
         {esDueno ? (

@@ -68,6 +68,14 @@ export const t = {
   roles: { dueno: 'Dueño', vendedor: 'Vendedor' },
   tiposPunto: { fijo: 'Fijo', movil: 'Móvil' },
 
+  tema: {
+    titulo: 'Apariencia',
+    auto: 'Automático',
+    claro: 'Claro',
+    oscuro: 'Oscuro',
+    ayuda: 'Automático usa el modo que tenga su celular. El modo claro se lee mejor bajo el sol.',
+  },
+
   nav: {
     venta: 'Venta',
     miDia: 'Mi día',

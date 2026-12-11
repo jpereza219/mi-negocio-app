@@ -37,6 +37,7 @@
 - Los permisos del vendedor se aplican en dos lugares: las rutas (no existen para él) y las operaciones (rechazan la acción).
 
 ### Interfaz
+- Modo claro y modo oscuro. Por defecto la app sigue al celular; también se puede elegir a mano en "Apariencia" (pantalla de entrada, "Más" y "Mi día"). El modo oscuro cambia los valores de la paleta en `src/index.css`, no las clases de cada pantalla.
 - Rutas con `#` para que funcionen en GitHub Pages y sin conexión.
 - Sin librería de íconos ni de gráficos: SVG propios. El gráfico de ventas por día tiene una tabla con los mismos datos.
 - Dependencias: react, react-dom, react-router-dom, dexie, dexie-react-hooks; para desarrollo: vite, typescript, tailwindcss, vite-plugin-pwa, vitest, fake-indexeddb.

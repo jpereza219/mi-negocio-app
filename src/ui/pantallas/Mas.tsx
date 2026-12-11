@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom';
+import { SelectorDeTema } from '../componentes/SelectorDeTema';
 import { useSesion } from '../../sesion/Sesion';
 import { t } from '../../textos/es';
 import { Boton, ElementoLista, Pantalla } from '../componentes';
@@ -14,6 +15,7 @@ export function Mas() {
       <ElementoLista icono="cierre" titulo={t.mas.cierres} onClick={() => navegar('/cierres')} />
       <ElementoLista icono="dia" titulo={t.mas.ventasDelDia} onClick={() => navegar('/ventas-del-dia')} />
       <ElementoLista icono="config" titulo={t.mas.configuracion} onClick={() => navegar('/configuracion')} />
+      <SelectorDeTema />
       <Boton variante="secundario" icono="salir" onClick={salir}>{t.mas.salir}</Boton>
     </Pantalla>
   );
