@@ -69,3 +69,24 @@
 - **Sensación al tocar.** Los botones tienen relieve y se hunden al tocarlos, el celular vibra un instante donde el navegador lo permite (Android; el iPhone no lo permite) y las ventanas entran con una animación corta, que se apaga si el celular pide menos movimiento.
 - **Foto.** Dos botones: "Tomar foto" abre la cámara y "Elegir imagen" abre la galería.
 - **Fallo corregido.** En las ventanas emergentes el foco volvía a la ventana en cada letra y el teclado del celular se cerraba. Las pruebas en navegador ahora escriben letra por letra en cada campo.
+
+## Varios celulares: conexión cifrada (tercera ronda)
+
+Requisito del dueño del proyecto: los datos viven en los celulares del negocio y nadie más los puede consultar. Por eso se descartó el servidor central que lee los datos (Supabase) como siguiente paso.
+
+- **Cómo funciona.** El dueño activa "Conectar otros celulares". Su celular crea una llave al azar (AES-GCM de 256 bits) y sube una copia cifrada del negocio. El enlace de invitación lleva la llave. El celular del vendedor baja la copia y desde ahí los dos envían y reciben cambios solos: al guardar, al volver la red, al abrir la app y cada medio minuto.
+- **Servidor puente.** Solo guarda texto cifrado por 7 días y lo entrega en orden (carpeta `puente/`, Cloudflare Workers + D1). No tiene la llave. El nombre del buzón sale de la llave, pero no la revela.
+- **Sin internet.** Los cambios quedan en una cola en el celular y salen cuando vuelve la red. Repetir un envío o recibir dos veces no duplica nada.
+- **Más de 7 días sin conexión.** El celular atrasado pide una copia completa y sube la suya; los demás responden con la suya. Así no se pierde lo que el servidor ya borró.
+- **Mismo registro cambiado en dos celulares.** Queda el cambio más reciente, según la hora de cada celular. Si un celular tiene la hora mal puesta, puede ganar el cambio equivocado.
+- **Inventario.** No se copia: cada celular lo calcula repasando compras, ventas y ajustes en orden. Así una venta en un celular y una compra en otro no se pisan.
+- **Fotos.** Se reducen al guardarlas (lado mayor de 1280 px), para que pesen unos 200 KB y viajen rápido.
+
+**Límites que conviene conocer**
+
+- El celular del vendedor recibe todos los datos del negocio, también costos y ganancias. La app no se los muestra, pero están en su teléfono. Separarlos de verdad requiere una llave distinta por rol.
+- Quien tenga el enlace de invitación puede leer y escribir los datos del negocio. Todavía no hay forma de retirar el acceso a un celular: habría que cambiar la llave.
+- El costo guardado en cada venta es el que tenía ese celular al vender. Si el dueño registró una compra que aún no había llegado al vendedor, esa venta queda con el costo anterior.
+- Si dos personas hacen el cierre del mismo punto y día en celulares distintos antes de ponerse al día, quedan dos cierres.
+- No hay copia de seguridad fuera de los celulares: si el negocio usa un solo celular y lo pierde, pierde los datos.
+- El servidor puente se probó en la computadora, no publicado en Cloudflare.

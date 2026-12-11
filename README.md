@@ -71,3 +71,7 @@ src/
   sesion/          usuario activo y permisos
   ui/              componentes y pantallas
 ```
+
+## Varios celulares
+
+Los vendedores pueden usar su propio celular. Los cambios viajan cifrados de extremo a extremo por un servidor puente que no puede leerlos y los borra a los 7 días. El servidor está en la carpeta [`puente/`](puente/README.md), con los pasos para publicarlo. Sin la variable `PUENTE_URL`, la app funciona igual pero en un solo celular. El detalle está en `docs/decisiones.md`.

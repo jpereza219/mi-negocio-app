@@ -75,10 +75,10 @@ export const t = {
 
   tema: {
     titulo: 'Apariencia',
-    auto: 'Automático',
+    auto: 'Auto',
     claro: 'Claro',
     oscuro: 'Oscuro',
-    ayuda: 'Automático usa el modo que tenga su celular. El modo claro se lee mejor bajo el sol.',
+    ayuda: 'Auto usa el modo que tenga su celular. El modo claro se lee mejor bajo el sol.',
   },
 
   nav: {
@@ -422,6 +422,46 @@ export const t = {
     configuracion: 'Configuración',
     salir: 'Cambiar de usuario',
     sesion: (nombre: string, rol: string) => `${nombre} · ${rol}`,
+  },
+
+  celulares: {
+    titulo: 'Conectar otros celulares',
+    explicacion: 'Sus vendedores pueden usar su propio celular. Sus ventas y cierres llegan solos a este celular cuando hay internet.',
+    privacidadTitulo: 'Sus datos son solo suyos',
+    privacidad: [
+      'Los datos se guardan en los celulares de su negocio.',
+      'Viajan cerrados con una llave que solo tienen esos celulares. Nadie más puede leerlos, tampoco quienes hicieron la app.',
+      'El servidor solo los pasa de un celular a otro y los borra a los 7 días.',
+    ],
+    noDisponible: 'Esta función todavía no está disponible en esta versión.',
+    activar: 'Activar y crear invitación',
+    invitar: 'Invitar a otro celular',
+    preparando: 'Preparando…',
+    invitacionLista: 'La invitación está lista',
+    invitacionPasos: 'Envíe el enlace a su vendedor. Cuando lo abra en su celular, elegirá su nombre y escribirá su PIN.',
+    enviarEnlace: 'Enviar el enlace',
+    mensajeInvitacion: (negocio: string, enlace: string) => `Abra este enlace en su celular para usar ${NOMBRE_APP} con ${negocio}: ${enlace}`,
+    codigo: 'O dicte este código:',
+    cuidado: 'Quien tenga este enlace puede ver los datos del negocio. Envíelo solo a personas de confianza. Sirve durante 7 días.',
+    copiado: 'El mensaje se copió. Péguelo en WhatsApp o en un mensaje.',
+    actualizar: 'Actualizar ahora',
+    alDia: 'Datos al día',
+    enviando: 'Enviando cambios',
+    sinConexion: 'Sin conexión. Puede seguir trabajando: los cambios se envían cuando vuelva el internet.',
+    pendientes: (n: number) => (n === 1 ? '1 cambio por enviar.' : `${n} cambios por enviar.`),
+    ultimaVez: (hora: string) => `Última actualización: ${hora}`,
+    unirse: 'Unirme a un negocio',
+    unirseTitulo: 'Unirme a un negocio',
+    unirseAyuda: 'Pegue el enlace o el código que le envió el dueño del negocio.',
+    codigoCampo: 'Enlace o código',
+    conectar: 'Conectar',
+    conectando: 'Conectando…',
+    errores: {
+      codigoInvalido: 'El enlace o el código no es correcto. Pida al dueño que se lo envíe de nuevo.',
+      sinDatos: 'La invitación ya venció. Pida al dueño una invitación nueva.',
+      sinConexion: 'No hay conexión a internet. Revise su conexión e inténtelo de nuevo.',
+      servidor: 'El servicio no respondió. Inténtelo de nuevo en unos minutos.',
+    },
   },
 
   config: {

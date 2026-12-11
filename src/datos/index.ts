@@ -4,7 +4,8 @@ import { RepositorioDexie } from './dexie/repositorioDexie';
 import type { Repositorio } from './repositorio';
 
 /** El repositorio que usa toda la app. Para pasar a la nube, se cambia aquí. */
-export const repo: Repositorio = new RepositorioDexie(abrirBase());
+export const almacen = new RepositorioDexie(abrirBase());
+export const repo: Repositorio = almacen;
 
 /**
  * Consulta que se vuelve a ejecutar sola cuando cambian los datos.

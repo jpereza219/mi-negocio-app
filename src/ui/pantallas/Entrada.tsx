@@ -7,16 +7,25 @@ import { Aviso, Boton, ElementoLista, Encabezado, Teclado } from '../componentes
 import { SelectorDeTema } from '../componentes/SelectorDeTema';
 import { mensajeDeError } from '../formato';
 import { Asistente } from './Asistente';
+import { Unirse } from './Celulares';
 
-type Paso = { tipo: 'inicio' } | { tipo: 'nuevo'; archivo?: boolean } | { tipo: 'usuarios'; negocio: Negocio } | { tipo: 'pin'; negocio: Negocio; usuario: Usuario };
+type Paso = { tipo: 'inicio' } | { tipo: 'unirse'; codigo?: string } | { tipo: 'nuevo'; archivo?: boolean } | { tipo: 'usuarios'; negocio: Negocio } | { tipo: 'pin'; negocio: Negocio; usuario: Usuario };
 
 /** Pantalla de entrada: elegir negocio y usuario, y escribir el PIN. */
 export function Entrada({ onEntrar }: { onEntrar: (u: Usuario) => void }) {
   const negocios = useConsulta(() => repo.negocios(), []);
-  const [paso, setPaso] = useState<Paso>({ tipo: 'inicio' });
+  // Si la app se abrió con un enlace de invitación, va directo a conectar.
+  const [paso, setPaso] = useState<Paso>(() => {
+    const codigo = location.hash.match(/^#\/unir\/(.+)$/)?.[1];
+    return codigo ? { tipo: 'unirse', codigo } : { tipo: 'inicio' };
+  });
   if (!negocios) return null;
 
   if (paso.tipo === 'nuevo') return <Asistente onListo={onEntrar} desdeArchivo={paso.archivo} onSalir={() => setPaso({ tipo: 'inicio' })} />;
+  if (paso.tipo === 'unirse') {
+    return <Unirse codigoInicial={paso.codigo} onVolver={() => { location.hash = '#/venta'; setPaso({ tipo: 'inicio' }); }}
+      onListo={(negocio) => { location.hash = '#/venta'; setPaso({ tipo: 'usuarios', negocio }); }} />;
+  }
   if (paso.tipo === 'pin') return <Pin usuario={paso.usuario} onEntrar={onEntrar} onVolver={() => setPaso({ tipo: 'usuarios', negocio: paso.negocio })} />;
 
   const unico = negocios.length === 1 ? negocios[0] : undefined;
@@ -37,6 +46,7 @@ export function Entrada({ onEntrar }: { onEntrar: (u: Usuario) => void }) {
             <Boton icono="tienda" onClick={() => setPaso({ tipo: 'nuevo' })}>{t.entrada.crearNegocio}</Boton>
             <p className="text-sm text-slate-700">{t.entrada.crearAyuda}</p>
             <Boton variante="secundario" icono="archivo" onClick={() => setPaso({ tipo: 'nuevo', archivo: true })}>{t.entrada.desdeArchivo}</Boton>
+            <Boton variante="secundario" icono="celular" onClick={() => setPaso({ tipo: 'unirse' })}>{t.celulares.unirse}</Boton>
             <CargarEjemplo />
           </>
         ) : (
@@ -46,6 +56,7 @@ export function Entrada({ onEntrar }: { onEntrar: (u: Usuario) => void }) {
               <ElementoLista key={n.id} icono="tienda" titulo={n.nombre} onClick={() => setPaso({ tipo: 'usuarios', negocio: n })} />
             ))}
             <Boton variante="secundario" icono="agregar" onClick={() => setPaso({ tipo: 'nuevo' })}>{t.entrada.otroNegocio}</Boton>
+            <Boton variante="secundario" icono="celular" onClick={() => setPaso({ tipo: 'unirse' })}>{t.celulares.unirse}</Boton>
           </>
         )}
         <SelectorDeTema />

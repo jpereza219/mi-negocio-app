@@ -1,0 +1,12 @@
+{
+  "name": "mi-negocio-puente",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler d1 execute mi-negocio-puente --local --file=esquema.sql && wrangler dev --local --port 8787",
+    "desplegar": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  }
+}

@@ -5,6 +5,7 @@ import { Cierres, PantallaDeCierre } from './ui/pantallas/Cierres';
 import { Compras, NuevaCompra } from './ui/pantallas/Compras';
 import { ConfigNegocio, ConfigProductos, ConfigPuntos, ConfigTransferencia, ConfigUsuarios, Configuracion } from './ui/pantallas/Configuracion';
 import { ClienteCredito, Credito } from './ui/pantallas/Credito';
+import { Celulares } from './ui/pantallas/Celulares';
 import { Entrada } from './ui/pantallas/Entrada';
 import { Gastos } from './ui/pantallas/Gastos';
 import { Mas } from './ui/pantallas/Mas';
@@ -29,6 +30,7 @@ function Rutas() {
           <Route path="/configuracion/transferencia" element={<ConfigTransferencia />} />
           <Route path="/panel" element={<Panel />} />
           <Route path="/mas" element={<Mas />} />
+          <Route path="/celulares" element={<Celulares />} />
           <Route path="/compras" element={<Compras />} />
           <Route path="/compras/nueva" element={<NuevaCompra />} />
           <Route path="/gastos" element={<Gastos />} />

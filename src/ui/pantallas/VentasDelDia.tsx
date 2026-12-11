@@ -6,6 +6,7 @@ import { vigentes } from '../../dominio/ganancia';
 import { formatearDia, formatearHora, hoy } from '../../dominio/periodos';
 import type { Producto, Venta } from '../../dominio/tipos';
 import { useSesion } from '../../sesion/Sesion';
+import { EstadoDeConexion } from './Celulares';
 import { t } from '../../textos/es';
 import { Aviso, Boton, Campo, CampoNumerico, Confirmacion, Dialogo, Etiqueta, Fila, ImagenAdjunta, Pantalla, Tarjeta, Titulo } from '../componentes';
 import { SelectorDeTema } from '../componentes/SelectorDeTema';
@@ -56,6 +57,7 @@ export function VentasDelDia() {
         <Fila fuerte etiqueta={t.miDia.totalVendido} valor={formatearMonto(total)} tono="verde" />
       </Tarjeta>
       {datos.cerrado && <Aviso tipo="info">{t.miDia.cerrado}</Aviso>}
+      {!esDueno && <EstadoDeConexion />}
       {exito && <Aviso tipo="exito">{exito}</Aviso>}
       {datos.ventas.length === 0 && <p className="text-slate-700 text-center py-4">{t.miDia.sinVentas}</p>}
 

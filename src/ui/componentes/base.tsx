@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { repo } from '../../datos';
 import { filtrarSugerencias } from '../../dominio/sugerencias';
+import { reducirImagen } from '../imagen';
 import { vibrar } from '../vibrar';
 import { t } from '../../textos/es';
 import { Icono, type NombreIcono } from './Icono';
@@ -221,7 +222,7 @@ export function CampoFoto({ etiqueta, archivo, onCambio }: { etiqueta: string; a
   const url = useUrlDeBlob(archivo);
   const clase = `relieve flex-1 min-h-12 px-2 rounded-xl border-2 border-slate-400 bg-superficie font-semibold leading-tight text-center
     flex items-center justify-center gap-2 cursor-pointer has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-amber-500`;
-  const alElegir = (e: React.ChangeEvent<HTMLInputElement>) => { const f = e.target.files?.[0]; if (f) onCambio(f); e.target.value = ''; };
+  const alElegir = (e: React.ChangeEvent<HTMLInputElement>) => { const f = e.target.files?.[0]; if (f) void reducirImagen(f).then(onCambio); e.target.value = ''; };
   return (
     <div>
       <p className="font-semibold mb-1">{etiqueta} <span className="font-normal text-slate-600">({t.comun.opcional})</span></p>
