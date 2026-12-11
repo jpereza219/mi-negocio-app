@@ -6,7 +6,7 @@ import { Icono, type NombreIcono } from './Icono';
 
 export function Encabezado({ titulo, volver, derecha }: { titulo: string; volver?: boolean | (() => void); derecha?: ReactNode }) {
   const navegar = useNavigate();
-  useEffect(() => { document.title = `${titulo} · ${t.app}`; }, [titulo]);
+  useEffect(() => { document.title = titulo === t.app ? t.app : `${titulo} · ${t.app}`; }, [titulo]);
   return (
     <header className="bg-blue-800 text-white px-2 min-h-14 flex items-center gap-1 sticky top-0 z-10">
       {volver && (

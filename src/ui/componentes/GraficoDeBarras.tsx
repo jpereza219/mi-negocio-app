@@ -45,7 +45,7 @@ export function GraficoDeBarras({ datos }: { datos: { dia: Dia; total: Centavos 
         )}
       </svg>
       <details>
-        <summary className="min-h-10 flex items-center text-blue-800 underline font-semibold">{t.panel.verTabla}</summary>
+        <summary className="min-h-12 flex items-center text-blue-800 underline font-semibold">{t.panel.verTabla}</summary>
         <table className="w-full text-sm">
           <thead><tr><th className="text-left font-semibold py-1">{t.comun.fecha}</th><th className="text-right font-semibold">{t.panel.totalVendido}</th></tr></thead>
           <tbody>

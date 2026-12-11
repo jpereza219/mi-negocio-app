@@ -42,7 +42,7 @@ export function Compras() {
               <Fila etiqueta={t.compras.costoNuevo(unidadSingular(p.unidad))} valor={formatearMonto(costoEnCentavos(c.costoDespues))} />
               <Fila etiqueta={t.compras.gananciaEstimada} valor={formatearMonto(ganancia)} tono={ganancia < 0 ? 'rojo' : 'verde'} />
               {c.nota && <p className="text-sm text-slate-700">{t.compras.nota}: {c.nota}</p>}
-              {c.reciboAdjuntoId && <details><summary className="text-blue-800 underline min-h-8">{t.comun.verFoto}</summary><ImagenAdjunta id={c.reciboAdjuntoId} alt={t.compras.recibo} /></details>}
+              {c.reciboAdjuntoId && <details><summary className="text-blue-800 underline min-h-12 flex items-center">{t.comun.verFoto}</summary><ImagenAdjunta id={c.reciboAdjuntoId} alt={t.compras.recibo} /></details>}
             </li>
           );
         })}

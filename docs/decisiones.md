@@ -1,0 +1,58 @@
+# Decisiones técnicas y pendientes
+
+## Decisiones tomadas en el prototipo
+
+### Alcance
+- El prototipo es una PWA (React, TypeScript, Vite, Tailwind) con datos en el navegador, como propone el concepto para validar antes de hacer la app nativa.
+- Tono de la interfaz: trato de "usted", neutral, "Ventas a crédito" y "Diferencia". Se siguió la sección de tono del concepto y no las frases con voseo o "fiado" que aparecen en otras partes del mismo documento.
+- Del concepto se incluyeron cuatro cosas que el prompt no pedía: foto del recibo en compras, foto del comprobante en transferencia o tarjeta, ganancia estimada por compra y cliente opcional en cualquier venta.
+- El vendedor solo registra ventas, anula antes del cierre y hace el cierre de su punto. Los abonos los registra el dueño, indicando el punto cuya caja recibe el dinero. **Revisar con usuarios:** si los choferes cobran abonos en la calle, conviene permitirlo al vendedor.
+
+### Números
+- Montos en centavos enteros. Cantidades en milésimas enteras (3 decimales).
+- El costo por unidad se guarda con 4 decimales de lempira (entero en diezmilésimas) para que el promedio no acumule error. En pantalla se muestra redondeado al centavo.
+- Venta por cantidad: el total se redondea al centavo. Venta por monto: la cantidad se redondea a la milésima y el total guardado es exactamente el monto escrito.
+- Cada venta guarda el precio y el costo por unidad vigentes en ese momento. Una compra posterior no cambia las ganancias pasadas.
+- La "ganancia estimada de una compra" es una estimación: lo comprado, vendido al precio del día de la compra, menos su costo. Con costo promedio no existe una ganancia exacta por lote.
+- La semana va de lunes a domingo.
+
+### Reglas
+- Nada se borra. Una venta se anula (antes del cierre, con motivo) o se corrige con un ajuste (después del cierre, solo el dueño). El repositorio no tiene operación de borrado.
+- Después del cierre de un punto en un día, ese punto ya no acepta ventas, anulaciones, abonos en efectivo ni gastos de caja con esa fecha.
+- El inventario esperado en el cierre es el inventario que lleva la app en ese momento. Al aceptar una diferencia, el dueño genera un ajuste y el inventario queda en lo medido.
+- La alerta de inventario compara la diferencia contra el porcentaje permitido sobre el inventario esperado.
+- Inventario insuficiente: "avisar" muestra una alerta en el resumen y deja vender (el inventario puede quedar negativo); "bloquear" no deja vender.
+- Unidades: cada producto tiene una unidad base y, si se desea, otras unidades con su equivalencia (1 barril = 208.198 litros, 1 viaje = 50 barriles). Se puede comprar y vender en cualquiera; todo se guarda en la unidad base. En los datos de ejemplo el barril de combustible es de 55 galones.
+
+### Datos
+- La capa de datos está detrás de la interfaz `Repositorio` (`src/datos/repositorio.ts`): `negocios`, `obtener`, `listar` y `guardar` (un lote, todo o nada). Las pantallas no conocen Dexie.
+- Las reglas viven en `src/datos/operaciones/` (registrar venta, compra, cierre…) y usan las funciones puras de `src/dominio/`.
+- Las pantallas se actualizan solas con `useConsulta` (envuelve `useLiveQuery` de Dexie). Es el único punto, junto con `src/datos/index.ts`, que hay que cambiar al conectar otra fuente de datos.
+- Cada registro lleva id (UUID generado en el celular), negocio, punto, usuario y fecha de creación.
+- Las fotos se guardan como archivos dentro de IndexedDB.
+- Un mismo celular puede tener varios negocios (así funcionan los dos de ejemplo).
+
+### Acceso
+- Selector de usuario y PIN de 4 dígitos. El PIN se guarda sin cifrar en el celular: sirve para separar turnos, no es seguridad real. La sesión termina al cerrar la app.
+- Los permisos del vendedor se aplican en dos lugares: las rutas (no existen para él) y las operaciones (rechazan la acción).
+
+### Interfaz
+- Rutas con `#` para que funcionen en GitHub Pages y sin conexión.
+- Sin librería de íconos ni de gráficos: SVG propios. El gráfico de ventas por día tiene una tabla con los mismos datos.
+- Dependencias: react, react-dom, react-router-dom, dexie, dexie-react-hooks; para desarrollo: vite, typescript, tailwindcss, vite-plugin-pwa, vitest, fake-indexeddb.
+
+### Pagos
+- La app solo registra. `src/pagos/ProveedorDePago.ts` define `crearCobro(monto, descripcion)` con una implementación vacía y las reglas para integrar una pasarela con la cuenta de cada comerciante.
+
+## Pendiente para la versión con nube
+
+1. **Supabase**: implementar `Repositorio` contra Postgres, con reglas de acceso por fila para separar negocios y roles. Las operaciones que leen y luego escriben (venta, compra, cierre) deben pasar a funciones del servidor o a una cola local que el servidor aplica en orden.
+2. **Sincronización**: cola local de movimientos con el id generado en el celular, para no duplicar al reconectar; aviso de "ventas sin respaldar". El inventario y el costo deben recalcularse en el servidor cuando dos celulares venden del mismo punto.
+3. **Cuentas reales**: alta del vendedor con su número de celular, PIN verificado en el servidor, bloqueo tras varios intentos.
+4. **Respaldo**: hoy los datos viven solo en el celular. Hasta que haya nube, considerar exportar e importar un archivo de respaldo.
+5. **Fotos**: reducir su tamaño antes de guardarlas y subirlas a un almacenamiento de archivos.
+6. **Pagos nivel 2**: implementar `ProveedorDePago` (PixelPay como primer candidato) con una función en la nube, después de la consulta legal que pide el concepto.
+7. **Recordatorios**: aviso de cierre pendiente y resumen diario automático por WhatsApp.
+8. **App nativa**: el concepto propone React Native con SQLite. `src/dominio/` y los textos se pueden reutilizar tal cual.
+9. **Planes de cobro** (gratis, negocio, flota): no hay límites en el prototipo.
+10. **Preguntas abiertas del concepto** que afectan el diseño: cómo se mide el inventario en la práctica y si el vendedor usa su propio celular.

@@ -1,1 +1,73 @@
-# mi-negocio-app
+# Mi Negocio
+
+Prototipo de una app de gestión para micronegocios: reventa de combustible por litro, pipas de agua, cilindros de gas, pulperías y similares. Sirve para registrar ventas y compras, cerrar la caja cada día y saber cuánto se ganó. Se instala en el celular desde un enlace y funciona sin internet.
+
+"Mi Negocio" es un nombre provisional. Se cambia en un solo lugar: `src/config.ts`.
+
+- Concepto del producto: [`docs/concepto.md`](docs/concepto.md)
+- Decisiones técnicas y pendientes: [`docs/decisiones.md`](docs/decisiones.md)
+
+## Qué incluye
+
+| Módulo | Quién lo usa | Qué hace |
+| --- | --- | --- |
+| Registrar venta | Vendedor y dueño | Por cantidad o por monto; efectivo, transferencia, tarjeta, crédito u otro |
+| Compras y gastos | Dueño | Suma al inventario y recalcula el costo por unidad; gastos aparte |
+| Cierre del día | Vendedor y dueño | Dinero esperado contra dinero contado; medición opcional del inventario |
+| Ventas a crédito | Dueño | Clientes con saldo pendiente, abonos e historial |
+| Panel | Dueño | Ventas, ganancia, gastos, inventario, cierres; compartir y exportar a CSV |
+| Configuración | Dueño | Negocio, puntos de venta, productos, precios, usuarios y PIN |
+
+La app **no procesa pagos, no recibe dinero y no guarda datos de tarjetas**. Los pagos con tarjeta o transferencia solo se registran.
+
+## Probarla con datos de ejemplo
+
+En la primera pantalla (o en Más → Configuración) toque **Cargar datos de ejemplo**. Se crean dos negocios con 30 días de movimientos:
+
+- **Combustible La Esperanza**: un punto fijo, gasolina súper y regular.
+- **Agua Los Pinos**: dos pipas, agua por barril y por viaje.
+
+El PIN de todos los usuarios de ejemplo es **1234**.
+
+## Cómo correrla en la computadora
+
+Requiere Node.js 22 o más reciente.
+
+```bash
+npm install
+npm run dev        # abre la app en http://localhost:5173/mi-negocio-app/
+npm test           # corre las pruebas
+npm run build      # revisa los tipos y genera la carpeta dist/
+npm run preview    # sirve dist/ para probar la versión instalable
+```
+
+## Cómo desplegarla
+
+El despliegue es automático con GitHub Actions y GitHub Pages.
+
+1. En GitHub, abra **Settings → Pages** y en **Source** elija **GitHub Actions**. Se hace una sola vez. (En un repositorio privado, Pages requiere un plan de pago de GitHub.)
+2. Cada cambio que llega a la rama `main` corre las pruebas, construye la app y la publica (`.github/workflows/desplegar.yml`).
+3. El enlace público queda en `https://<usuario>.github.io/mi-negocio-app/`.
+
+Si cambia el nombre del repositorio, cambie también `BASE` en `vite.config.ts`.
+
+## Cómo instalarla en el celular (Android)
+
+1. Abra el enlace público en Chrome.
+2. Toque el menú de tres puntos y luego **Agregar a pantalla principal** o **Instalar app**.
+3. Abra la app desde el ícono. Después de la primera vez, funciona sin internet.
+
+Los datos se guardan solo en ese celular. Si se borran los datos de Chrome o se desinstala la app, se pierden. El respaldo en la nube queda para la siguiente versión.
+
+## Estructura del código
+
+```
+src/
+  config.ts        nombre de la app
+  textos/es.ts     todo el texto de la interfaz
+  dominio/         cálculos (funciones puras) y sus pruebas
+  datos/           repositorio (interfaz), Dexie, operaciones y datos de ejemplo
+  pagos/           interfaz ProveedorDePago, sin implementar
+  sesion/          usuario activo y permisos
+  ui/              componentes y pantallas
+```

@@ -72,7 +72,7 @@ export function VentasDelDia() {
                 {formatearHora(v.creadoEn)} · {t.formasPago[v.formaPago]}
                 {v.referencia ? ` · ${v.referencia}` : ''}{cliente ? ` · ${cliente}` : ''}{esDueno ? ` · ${nombre(v.usuarioId)}` : ''}
               </p>
-              {v.capturaAdjuntoId && <details className="mt-1"><summary className="text-blue-800 underline min-h-8">{t.comun.verFoto}</summary><ImagenAdjunta id={v.capturaAdjuntoId} alt={t.venta.captura} /></details>}
+              {v.capturaAdjuntoId && <details className="mt-1"><summary className="text-blue-800 underline min-h-12 flex items-center">{t.comun.verFoto}</summary><ImagenAdjunta id={v.capturaAdjuntoId} alt={t.venta.captura} /></details>}
               {v.anulada ? (
                 <p className="mt-1"><Etiqueta tono="rojo" icono="error">{t.miDia.anulada}</Etiqueta> <span className="text-sm">{t.miDia.motivo(v.anulada.motivo)}</span></p>
               ) : !datos.cerrado ? (
