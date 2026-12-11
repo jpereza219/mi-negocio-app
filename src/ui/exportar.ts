@@ -1,3 +1,6 @@
+import { Capacitor } from '@capacitor/core';
+import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
 import { aCsv, cantidadCsv, montoCsv } from '../dominio/csv';
 import { costoEnCentavos } from '../dominio/costo';
 import { formatearMonto } from '../dominio/dinero';
@@ -34,6 +37,10 @@ export function textoDeResumen(negocio: string, rango: Rango, punto: string, r: 
 /** Comparte con la hoja del sistema (WhatsApp y otras). Si no existe, copia al portapapeles. */
 export async function compartir(texto: string): Promise<'compartido' | 'copiado' | 'cancelado' | 'error'> {
   try {
+    if (Capacitor.isNativePlatform()) {
+      await Share.share({ text: texto });
+      return 'compartido';
+    }
     if (navigator.share) {
       await navigator.share({ text: texto });
       return 'compartido';
@@ -42,6 +49,7 @@ export async function compartir(texto: string): Promise<'compartido' | 'copiado'
     return 'copiado';
   } catch (e) {
     if (e instanceof DOMException && e.name === 'AbortError') return 'cancelado';
+    if (Capacitor.isNativePlatform()) return 'cancelado';
     try { await navigator.clipboard.writeText(texto); return 'copiado'; } catch { return 'error'; }
   }
 }
@@ -51,6 +59,13 @@ export function descargarCsv(nombreArchivo: string, rango: Rango, contenido: str
 }
 
 export function descargarArchivo(nombre: string, contenido: string) {
+  // En la app instalada no hay descargas del navegador: se guarda el archivo y se abre la hoja de compartir.
+  if (Capacitor.isNativePlatform()) {
+    void Filesystem.writeFile({ path: nombre, data: '\uFEFF' + contenido, directory: Directory.Cache, encoding: Encoding.UTF8 })
+      .then((archivo) => Share.share({ title: nombre, files: [archivo.uri] }))
+      .catch(() => undefined);
+    return;
+  }
   // El BOM inicial hace que Excel lea bien los acentos.
   const url = URL.createObjectURL(new Blob(['﻿', contenido], { type: 'text/csv;charset=utf-8' }));
   const a = document.createElement('a');

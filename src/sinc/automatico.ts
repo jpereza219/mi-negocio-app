@@ -1,3 +1,4 @@
+import { URL_WEB } from '../config';
 import { almacen } from '../datos';
 import type { Id, Negocio } from '../dominio/tipos';
 import { activar, sincronizar, subirCopia, unirse } from './motor';
@@ -42,7 +43,7 @@ export async function invitar(negocioId: Id): Promise<{ codigo: string; enlace: 
   const previo = await almacen.leerSinc(negocioId);
   const codigo = previo?.llave ?? await activar(almacen, puente, negocioId);
   if (previo) { await sincronizar(almacen, puente, negocioId); await subirCopia(almacen, puente, previo); }
-  return { codigo, enlace: `${location.origin}${import.meta.env.BASE_URL}#/unir/${codigo}` };
+  return { codigo, enlace: `${URL_WEB}#/unir/${codigo}` };
 }
 
 export const unirseConCodigo = (codigo: string): Promise<Negocio> => unirse(almacen, puente, codigo);

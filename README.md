@@ -75,3 +75,11 @@ src/
 ## Varios celulares
 
 Los vendedores pueden usar su propio celular. Los cambios viajan cifrados de extremo a extremo por un servidor puente que no puede leerlos y los borra a los 7 días. El servidor está en la carpeta [`puente/`](puente/README.md), con los pasos para publicarlo. El detalle está en `docs/decisiones.md`.
+
+## App para Android
+
+La misma app se empaqueta con Capacitor (carpeta `android/`). Cada cambio en `main` construye un APK de pruebas y lo deja siempre en el mismo enlace:
+
+https://github.com/jpereza219/mi-negocio-app/releases/download/android-pruebas/mi-negocio.apk
+
+Para construirla en una computadora con Android Studio: `npm run build:app` y luego abrir la carpeta `android/`.

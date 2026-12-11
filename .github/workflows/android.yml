@@ -1,0 +1,51 @@
+name: App de Android
+
+# Construye el APK de pruebas y lo deja en la sección Releases, siempre en el mismo enlace.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm test
+      - run: npm run build:app
+      - name: Construir el APK
+        working-directory: android
+        env:
+          NUMERO_DE_VERSION: ${{ github.run_number }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../mi-negocio.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mi-negocio-apk
+          path: mi-negocio.apk
+      - name: Publicar en Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTAS="Versión de prueba 0.1.${{ github.run_number }}. Descargue mi-negocio.apk en su celular Android y ábralo para instalar."
+          gh release view android-pruebas >/dev/null 2>&1 || gh release create android-pruebas --title "Mi Negocio para Android (pruebas)" --notes "$NOTAS" --prerelease
+          gh release edit android-pruebas --notes "$NOTAS"
+          gh release upload android-pruebas mi-negocio.apk --clobber

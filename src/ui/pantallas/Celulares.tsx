@@ -105,7 +105,7 @@ export function Unirse({ codigoInicial, onListo, onVolver }: { codigoInicial?: s
         <p className="text-lg">{C.unirseAyuda}</p>
         {!hayPuente ? <Aviso tipo="info">{C.noDisponible}</Aviso> : (
           <>
-            <Campo etiqueta={C.codigoCampo} valor={codigo} onCambio={setCodigo} maximo={300} />
+            <Campo etiqueta={C.codigoCampo} valor={codigo} onCambio={setCodigo} maximo={600} />
             {error && <Aviso tipo="error">{error}</Aviso>}
             <Boton icono="ok" disabled={ocupado || !codigo.trim()} onClick={conectar}>{ocupado ? C.conectando : C.conectar}</Boton>
           </>

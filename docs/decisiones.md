@@ -90,3 +90,17 @@ Requisito del dueño del proyecto: los datos viven en los celulares del negocio 
 - Si dos personas hacen el cierre del mismo punto y día en celulares distintos antes de ponerse al día, quedan dos cierres.
 - No hay copia de seguridad fuera de los celulares: si el negocio usa un solo celular y lo pierde, pierde los datos.
 - El servidor puente está publicado en Cloudflare (plan gratuito). La conexión completa se probó con el servidor corriendo en la computadora; con el publicado falta probarla en celulares reales.
+
+## App para Google Play y App Store (cuarta ronda)
+
+El objetivo pasó a ser una app de tienda, no solo un enlace. Se eligió **Capacitor**: empaqueta la misma app web dentro de una app de Android y, más adelante, de iPhone, sin reescribir nada. La versión web sigue publicada y sirve para probar rápido.
+
+- **APK de pruebas.** GitHub lo construye en cada cambio y lo publica en Releases. Va firmado con una llave de pruebas que está en el repositorio a propósito, para poder instalar cada versión encima de la anterior sin perder datos. No sirve para Google Play.
+- **Datos separados.** La app instalada y la versión web guardan sus datos por separado en el mismo teléfono. Para pasar de una a otra se usa "Conectar otros celulares".
+- **Invitaciones.** El enlace de invitación abre la versión web. En la app instalada el vendedor pega el mensaje en "Unirme a un negocio". Para que el enlace abra la app directamente hace falta un dominio propio.
+- **Compartir y exportar.** En la app instalada se usan las funciones del teléfono (hoja de compartir y archivos).
+- **Identificador.** `hn.minegocio.app` es provisional. No se puede cambiar después de publicar en Google Play: hay que decidirlo antes, junto con el nombre definitivo.
+
+**Pendiente para publicar en Google Play:** cuenta de desarrollador de Google (pago único de 25 dólares), llave de firma definitiva guardada fuera del repositorio, paquete AAB de versión final, ficha de la tienda (descripción, capturas, política de privacidad) y, en cuentas personales nuevas, una prueba cerrada con 12 personas durante 14 días antes de salir a producción.
+
+**Pendiente para iPhone:** cuenta de desarrollador de Apple (99 dólares al año) y una Mac, o un servicio en la nube, para construir y firmar.
