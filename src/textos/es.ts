@@ -420,6 +420,7 @@ export const t = {
     cierres: 'Cierres del día',
     ventasDelDia: 'Ventas del día',
     configuracion: 'Configuración',
+    privacidad: 'Privacidad de sus datos',
     salir: 'Cambiar de usuario',
     sesion: (nombre: string, rol: string) => `${nombre} · ${rol}`,
   },

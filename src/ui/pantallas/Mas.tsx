@@ -17,6 +17,7 @@ export function Mas() {
       <ElementoLista icono="dia" titulo={t.mas.ventasDelDia} onClick={() => navegar('/ventas-del-dia')} />
       <ElementoLista icono="config" titulo={t.mas.configuracion} onClick={() => navegar('/configuracion')} />
       <ElementoLista icono="celular" titulo={t.celulares.titulo} onClick={() => navegar('/celulares')} />
+      <ElementoLista icono="archivo" titulo={t.mas.privacidad} onClick={() => { location.href = `${import.meta.env.BASE_URL}privacidad.html`; }} />
       <EstadoDeConexion />
       <SelectorDeTema />
       <Boton variante="secundario" icono="salir" onClick={salir}>{t.mas.salir}</Boton>

@@ -1,5 +1,5 @@
 /**
- * Servidor puente de Mi Negocio (Cloudflare Workers + D1).
+ * Servidor puente de Caja Clara (Cloudflare Workers + D1).
  *
  * Es un buzón: guarda mensajes cifrados y los entrega en orden a los celulares del mismo negocio.
  * No tiene la llave, así que no puede leer nada. Cada mensaje se borra a los 7 días.

@@ -104,3 +104,12 @@ El objetivo pasó a ser una app de tienda, no solo un enlace. Se eligió **Capac
 **Pendiente para publicar en Google Play:** cuenta de desarrollador de Google (pago único de 25 dólares), llave de firma definitiva guardada fuera del repositorio, paquete AAB de versión final, ficha de la tienda (descripción, capturas, política de privacidad) y, en cuentas personales nuevas, una prueba cerrada con 12 personas durante 14 días antes de salir a producción.
 
 **Pendiente para iPhone:** cuenta de desarrollador de Apple (99 dólares al año) y una Mac, o un servicio en la nube, para construir y firmar.
+
+## Nombre, ficha, privacidad y cobro (quinta ronda, 11 de diciembre de 2026)
+
+Decisiones del dueño del producto:
+
+- **Nombre:** "Caja Clara". Falta comprobar que esté libre en Google Play. El identificador `hn.minegocio.app`, el repositorio y las direcciones no cambiaron.
+- **Ficha de Google Play:** el mensaje principal es la sencillez; la privacidad va en segundo lugar. Textos en `docs/tienda.md`.
+- **Privacidad:** la app no recoge nada: sin estadísticas ni informes de errores. La política está en `public/privacidad.html` y se publica con la versión web. A cambio, no se sabe cuánta gente usa la app ni qué falla; eso se averigua hablando con los usuarios.
+- **Cobro:** gratis mientras se valida. La ayuda con la primera configuración se puede cobrar aparte, fuera de la app. No hay pagos dentro de la app.

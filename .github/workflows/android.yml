@@ -53,6 +53,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           NOTAS="Versión de prueba 0.1.${{ github.run_number }}. Descargue mi-negocio.apk en su celular Android y ábralo para instalar."
-          gh release view android-pruebas >/dev/null 2>&1 || gh release create android-pruebas --title "Mi Negocio para Android (pruebas)" --notes "$NOTAS" --prerelease
+          gh release view android-pruebas >/dev/null 2>&1 || gh release create android-pruebas --title "Caja Clara para Android (pruebas)" --notes "$NOTAS" --prerelease
           gh release edit android-pruebas --notes "$NOTAS"
           gh release upload android-pruebas mi-negocio.apk --clobber
