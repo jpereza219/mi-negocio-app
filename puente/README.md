@@ -19,8 +19,9 @@ npx wrangler d1 execute mi-negocio-puente --remote --file=esquema.sql
 npx wrangler deploy                           # muestra la dirección: https://mi-negocio-puente.<cuenta>.workers.dev
 ```
 
-Después, en GitHub: **Settings → Secrets and variables → Actions → Variables → New repository variable**,
-con nombre `PUENTE_URL` y la dirección anterior como valor. La siguiente publicación de la app ya la usa.
+La dirección publicada está escrita en `src/sinc/automatico.ts` (`PUENTE_PUBLICADO`). Si cambia, actualícela ahí.
+
+Publicado hoy en: https://mi-negocio-puente.mi-negocio-puente.workers.dev
 
 ## Probarlo en la computadora
 

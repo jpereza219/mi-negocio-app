@@ -5,5 +5,4 @@ compatibility_date = "2026-01-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "mi-negocio-puente"
-# Reemplace este valor por el que entrega "npx wrangler d1 create mi-negocio-puente".
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "c8890256-a904-4c9a-aa9a-192efae3d9e8"

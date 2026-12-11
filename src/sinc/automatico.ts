@@ -3,8 +3,10 @@ import type { Id, Negocio } from '../dominio/tipos';
 import { activar, sincronizar, subirCopia, unirse } from './motor';
 import { PuenteHttp } from './puente';
 
-/** Dirección del servidor puente. Se define al construir la app (VITE_PUENTE_URL). Vacía: la conexión entre celulares no está disponible. */
-export const URL_PUENTE = ((import.meta.env.VITE_PUENTE_URL as string | undefined) ?? '').trim();
+/** Servidor puente publicado (carpeta puente/). Solo recibe texto cifrado. */
+const PUENTE_PUBLICADO = 'https://mi-negocio-puente.mi-negocio-puente.workers.dev';
+/** Dirección del servidor puente. VITE_PUENTE_URL permite usar otro, por ejemplo uno local al desarrollar. */
+export const URL_PUENTE = ((import.meta.env.VITE_PUENTE_URL as string | undefined) || PUENTE_PUBLICADO).trim();
 export const hayPuente = URL_PUENTE !== '';
 const puente = new PuenteHttp(URL_PUENTE);
 

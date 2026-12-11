@@ -89,4 +89,4 @@ Requisito del dueño del proyecto: los datos viven en los celulares del negocio 
 - El costo guardado en cada venta es el que tenía ese celular al vender. Si el dueño registró una compra que aún no había llegado al vendedor, esa venta queda con el costo anterior.
 - Si dos personas hacen el cierre del mismo punto y día en celulares distintos antes de ponerse al día, quedan dos cierres.
 - No hay copia de seguridad fuera de los celulares: si el negocio usa un solo celular y lo pierde, pierde los datos.
-- El servidor puente se probó en la computadora, no publicado en Cloudflare.
+- El servidor puente está publicado en Cloudflare (plan gratuito). La conexión completa se probó con el servidor corriendo en la computadora; con el publicado falta probarla en celulares reales.
