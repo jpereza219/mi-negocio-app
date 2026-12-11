@@ -113,3 +113,5 @@ Decisiones del dueño del producto:
 - **Ficha de Google Play:** el mensaje principal es la sencillez; la privacidad va en segundo lugar. Textos en `docs/tienda.md`.
 - **Privacidad:** la app no recoge nada: sin estadísticas ni informes de errores. La política está en `public/privacidad.html` y se publica con la versión web. A cambio, no se sabe cuánta gente usa la app ni qué falla; eso se averigua hablando con los usuarios.
 - **Cobro:** gratis mientras se valida. La ayuda con la primera configuración se puede cobrar aparte, fuera de la app. No hay pagos dentro de la app.
+- **Identificador:** `hn.cajaclara.app` (antes `hn.minegocio.app`, provisional). El teléfono trata la app con el identificador nuevo como una app distinta: la de pruebas anterior queda instalada al lado, con sus datos, y se puede desinstalar.
+- **Contacto público:** honorconsultancyservices@gmail.com, en la política de privacidad y en la ficha.

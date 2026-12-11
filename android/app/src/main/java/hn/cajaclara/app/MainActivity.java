@@ -1,4 +1,4 @@
-package hn.minegocio.app;
+package hn.cajaclara.app;
 
 import com.getcapacitor.BridgeActivity;
 

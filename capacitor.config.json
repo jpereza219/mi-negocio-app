@@ -1,5 +1,5 @@
 {
-  "appId": "hn.minegocio.app",
+  "appId": "hn.cajaclara.app",
   "appName": "Caja Clara",
   "webDir": "dist-app",
   "android": { "backgroundColor": "#f1f5f9" }

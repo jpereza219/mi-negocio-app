@@ -65,6 +65,8 @@ Como los datos están en su celular, si pierde el celular o borra la app con un 
 | Categoría | Empresa |
 | Precio | Gratis |
 | Anuncios | No |
+| Correo de contacto | honorconsultancyservices@gmail.com |
+| Identificador de la app | `hn.cajaclara.app` |
 | Política de privacidad | https://jpereza219.github.io/mi-negocio-app/privacidad.html |
 | Seguridad de los datos | No se recopilan ni se comparten datos. Los datos que pasan entre celulares van cifrados de extremo a extremo y el desarrollador no puede leerlos. |
 | Público objetivo | Mayores de 18 años |
@@ -72,6 +74,4 @@ Como los datos están en su celular, si pierde el celular o borra la app con un 
 ## Pendiente antes de publicar
 
 - Comprobar en Google Play que el nombre "Caja Clara" esté libre. No se pudo comprobar desde el entorno de desarrollo.
-- Correo de contacto público del desarrollador (Google Play lo exige). La política de privacidad apunta por ahora a la página de consultas del repositorio.
-- Identificador definitivo de la app. Hoy es `hn.minegocio.app`; después de publicar no se puede cambiar.
 - Capturas de pantalla e imagen de portada (1024 × 500 px).

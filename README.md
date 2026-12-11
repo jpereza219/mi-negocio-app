@@ -2,7 +2,7 @@
 
 Prototipo de una app de gestión para micronegocios: reventa de combustible por litro, pipas de agua, cilindros de gas, pulperías y similares. Sirve para registrar ventas y compras, cerrar la caja cada día y saber cuánto se ganó. Se instala en el celular desde un enlace y funciona sin internet.
 
-El nombre de la app es "Caja Clara" (antes "Mi Negocio"). Está en `src/config.ts`, `capacitor.config.json` y `android/app/src/main/res/values/strings.xml`. El identificador `hn.minegocio.app`, el nombre del repositorio y las direcciones siguen siendo los de antes.
+El nombre de la app es "Caja Clara" (antes "Mi Negocio"). Está en `src/config.ts`, `capacitor.config.json` y `android/app/src/main/res/values/strings.xml`. El identificador de la app es `hn.cajaclara.app`. El nombre del repositorio y las direcciones siguen siendo los de antes.
 
 - Ficha de Google Play: [`docs/tienda.md`](docs/tienda.md)
 - Política de privacidad: [`public/privacidad.html`](public/privacidad.html)
