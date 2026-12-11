@@ -1,0 +1,20 @@
+import { useNavigate } from 'react-router-dom';
+import { useSesion } from '../../sesion/Sesion';
+import { t } from '../../textos/es';
+import { Boton, ElementoLista, Pantalla } from '../componentes';
+
+export function Mas() {
+  const { usuario, negocio, salir } = useSesion();
+  const navegar = useNavigate();
+  return (
+    <Pantalla titulo={t.mas.titulo}>
+      <p className="font-semibold">{negocio.nombre}<br /><span className="font-normal text-slate-700">{t.mas.sesion(usuario.nombre, t.roles[usuario.rol])}</span></p>
+      <ElementoLista icono="compra" titulo={t.mas.compras} onClick={() => navegar('/compras')} />
+      <ElementoLista icono="gasto" titulo={t.mas.gastos} onClick={() => navegar('/gastos')} />
+      <ElementoLista icono="cierre" titulo={t.mas.cierres} onClick={() => navegar('/cierres')} />
+      <ElementoLista icono="dia" titulo={t.mas.ventasDelDia} onClick={() => navegar('/ventas-del-dia')} />
+      <ElementoLista icono="config" titulo={t.mas.configuracion} onClick={() => navegar('/configuracion')} />
+      <Boton variante="secundario" icono="salir" onClick={salir}>{t.mas.salir}</Boton>
+    </Pantalla>
+  );
+}

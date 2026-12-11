@@ -1,0 +1,139 @@
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { registrarCompra, repo, useConsulta } from '../../datos';
+import { aUnidadBase, leerCantidad } from '../../dominio/cantidades';
+import { costoEnCentavos, costoTrasCompra } from '../../dominio/costo';
+import { formatearMonto, leerMonto } from '../../dominio/dinero';
+import { gananciaEstimadaDeCompra } from '../../dominio/ganancia';
+import { formatearDia, hoy } from '../../dominio/periodos';
+import { idExistencia, type Unidad } from '../../dominio/tipos';
+import { useSesion } from '../../sesion/Sesion';
+import { t } from '../../textos/es';
+import { Aviso, Boton, Campo, CampoFoto, CampoNumerico, Confirmacion, Fila, ImagenAdjunta, Opciones, Pantalla, Selector } from '../componentes';
+import { cant, mensajeDeError, unidadSingular } from '../formato';
+
+export function Compras() {
+  const { negocio } = useSesion();
+  const navegar = useNavigate();
+  const datos = useConsulta(async () => {
+    const f = { negocioId: negocio.id };
+    const [compras, productos, puntos] = await Promise.all([repo.listar('compras', f), repo.listar('productos', f), repo.listar('puntos', f)]);
+    return { compras: compras.sort((a, b) => b.dia.localeCompare(a.dia) || b.creadoEn.localeCompare(a.creadoEn)), productos, puntos };
+  }, [negocio.id]);
+  return (
+    <Pantalla titulo={t.compras.titulo} volver>
+      <Boton icono="agregar" onClick={() => navegar('/compras/nueva')}>{t.compras.nueva}</Boton>
+      {datos?.compras.length === 0 && <p className="text-slate-700 text-center py-4">{t.compras.sinCompras}</p>}
+      <ul className="flex flex-col gap-2">
+        {datos?.compras.slice(0, 60).map((c) => {
+          const p = datos.productos.find((x) => x.id === c.productoId);
+          if (!p) return null;
+          const ganancia = gananciaEstimadaDeCompra(c);
+          return (
+            <li key={c.id} className="bg-white rounded-xl border border-slate-300 p-3">
+              <div className="flex justify-between gap-2 font-semibold">
+                <span className="min-w-0 break-words">{p.nombre} · {cant(c.cantidadEscrita, c.unidadEscrita)}</span>
+                <span className="tabular-nums shrink-0">{formatearMonto(c.costoTotal)}</span>
+              </div>
+              <p className="text-sm text-slate-700">
+                {formatearDia(c.dia)} · {datos.puntos.find((x) => x.id === c.puntoId)?.nombre}{c.proveedor ? ` · ${c.proveedor}` : ''}
+              </p>
+              {c.unidadEscrita !== p.unidad && <p className="text-sm text-slate-700">{t.compras.equivale(cant(c.cantidad, p.unidad))}</p>}
+              <Fila etiqueta={t.compras.costoNuevo(unidadSingular(p.unidad))} valor={formatearMonto(costoEnCentavos(c.costoDespues))} />
+              <Fila etiqueta={t.compras.gananciaEstimada} valor={formatearMonto(ganancia)} tono={ganancia < 0 ? 'rojo' : 'verde'} />
+              {c.nota && <p className="text-sm text-slate-700">{t.compras.nota}: {c.nota}</p>}
+              {c.reciboAdjuntoId && <details><summary className="text-blue-800 underline min-h-8">{t.comun.verFoto}</summary><ImagenAdjunta id={c.reciboAdjuntoId} alt={t.compras.recibo} /></details>}
+            </li>
+          );
+        })}
+      </ul>
+    </Pantalla>
+  );
+}
+
+export function NuevaCompra() {
+  const { negocio, usuario, puntos, punto } = useSesion();
+  const navegar = useNavigate();
+  const datos = useConsulta(async () => {
+    const f = { negocioId: negocio.id };
+    const [productos, existencias] = await Promise.all([repo.listar('productos', f), repo.listar('existencias', f)]);
+    return { productos: productos.filter((p) => p.activo).sort((a, b) => a.nombre.localeCompare(b.nombre)), existencias };
+  }, [negocio.id]);
+
+  const [dia, setDia] = useState(hoy());
+  const [puntoId, setPuntoId] = useState(punto?.id ?? '');
+  const [productoId, setProductoId] = useState('');
+  const [unidad, setUnidad] = useState<Unidad>();
+  const [cantidad, setCantidad] = useState('');
+  const [costo, setCosto] = useState('');
+  const [proveedor, setProveedor] = useState('');
+  const [nota, setNota] = useState('');
+  const [recibo, setRecibo] = useState<Blob>();
+  const [confirmar, setConfirmar] = useState(false);
+  const [error, setError] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+
+  if (!datos) return <Pantalla titulo={t.compras.nueva} volver>{null}</Pantalla>;
+  const producto = datos.productos.find((p) => p.id === productoId) ?? datos.productos[0];
+  if (!producto) return <Pantalla titulo={t.compras.nueva} volver><Aviso tipo="info">{t.venta.sinProductos}</Aviso></Pantalla>;
+
+  const presentacion = producto.presentaciones.find((p) => p.unidad === unidad);
+  const unidadCompra = presentacion?.unidad ?? producto.unidad;
+  const escrita = leerCantidad(cantidad) ?? 0;
+  const base = aUnidadBase(escrita, presentacion);
+  const costoTotal = leerMonto(costo) ?? 0;
+  const existencia = datos.existencias.find((e) => e.id === idExistencia(puntoId, producto.id));
+  const costoNuevo = costoTrasCompra(existencia?.cantidad ?? 0, existencia?.costo ?? 0, base, costoTotal);
+
+  const revisar = () => {
+    setError('');
+    if (!puntoId) return setError(t.errores.puntoObligatorio);
+    if (base <= 0) return setError(t.errores.cantidadInvalida);
+    if (costoTotal <= 0) return setError(t.errores.montoInvalido);
+    setConfirmar(true);
+  };
+  const guardar = async () => {
+    setOcupado(true);
+    try {
+      await registrarCompra(repo, usuario, {
+        puntoId, productoId: producto.id, cantidad: base, cantidadEscrita: escrita, unidadEscrita: unidadCompra,
+        costoTotal, dia, proveedor, nota, recibo,
+      });
+      navegar('/compras', { replace: true });
+    } catch (e) { setError(mensajeDeError(e)); setOcupado(false); }
+  };
+
+  return (
+    <Pantalla titulo={t.compras.nueva} volver>
+      <Campo etiqueta={t.comun.fecha} tipo="date" valor={dia} onCambio={(d) => d && setDia(d)} />
+      <Selector etiqueta={t.compras.puntoRecibe} valor={puntoId} onCambio={setPuntoId} opciones={puntos.map((p) => ({ valor: p.id, texto: p.nombre }))} />
+      <Selector etiqueta={t.comun.producto} valor={producto.id} onCambio={(id) => { setProductoId(id); setUnidad(undefined); }}
+        opciones={datos.productos.map((p) => ({ valor: p.id, texto: p.nombre }))} />
+      {producto.presentaciones.length > 0 && (
+        <Opciones etiqueta={t.compras.unidadDeCompra} valor={unidadCompra} onCambio={setUnidad}
+          opciones={[producto.unidad, ...producto.presentaciones.map((p) => p.unidad)].map((u) => ({ valor: u, texto: unidadSingular(u) }))} />
+      )}
+      <CampoNumerico etiqueta={t.comun.cantidad} decimales={3} valor={cantidad} onCambio={setCantidad} mostrar={(v) => cant(leerCantidad(v) ?? 0, unidadCompra)}
+        ayuda={presentacion && base > 0 ? t.compras.equivale(cant(base, producto.unidad)) : undefined} />
+      <CampoNumerico etiqueta={t.compras.costoTotal} decimales={2} valor={costo} onCambio={setCosto} mostrar={(v) => formatearMonto(leerMonto(v) ?? 0)} />
+      <Campo etiqueta={t.compras.proveedor} opcional valor={proveedor} onCambio={setProveedor} maximo={60} />
+      <Campo etiqueta={t.compras.nota} opcional valor={nota} onCambio={setNota} maximo={120} />
+      <CampoFoto etiqueta={t.compras.recibo} archivo={recibo} onCambio={setRecibo} />
+      {error && !confirmar && <Aviso tipo="error">{error}</Aviso>}
+      <Boton icono="ok" onClick={revisar}>{t.compras.nueva}</Boton>
+
+      {confirmar && (
+        <Confirmacion titulo={t.compras.resumen} onConfirmar={guardar} onCancelar={() => setConfirmar(false)} error={error} ocupado={ocupado}>
+          <Fila etiqueta={t.comun.fecha} valor={formatearDia(dia)} />
+          <Fila etiqueta={t.compras.puntoRecibe} valor={puntos.find((p) => p.id === puntoId)?.nombre} />
+          <Fila etiqueta={t.comun.producto} valor={producto.nombre} />
+          <Fila etiqueta={t.comun.cantidad} valor={cant(escrita, unidadCompra)} />
+          {presentacion && <Fila etiqueta="" valor={t.compras.equivale(cant(base, producto.unidad))} />}
+          <Fila fuerte etiqueta={t.compras.costoTotal} valor={formatearMonto(costoTotal)} />
+          <Fila etiqueta={t.compras.costoNuevo(unidadSingular(producto.unidad))} valor={formatearMonto(costoEnCentavos(costoNuevo))} />
+          <Fila etiqueta={t.compras.inventarioDespues} valor={cant((existencia?.cantidad ?? 0) + base, producto.unidad)} />
+        </Confirmacion>
+      )}
+    </Pantalla>
+  );
+}

@@ -1,6 +1,9 @@
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ProveedorDeSesion, useSesion } from './sesion/Sesion';
+import { Compras, NuevaCompra } from './ui/pantallas/Compras';
 import { Entrada } from './ui/pantallas/Entrada';
+import { Gastos } from './ui/pantallas/Gastos';
+import { Mas } from './ui/pantallas/Mas';
 import { Venta } from './ui/pantallas/Venta';
 import { VentasDelDia } from './ui/pantallas/VentasDelDia';
 
@@ -10,9 +13,17 @@ function Rutas() {
     <Routes>
       <Route path="/venta" element={<Venta />} />
       {esDueno ? (
-        <Route path="/ventas-del-dia" element={<VentasDelDia />} />
+        <>
+          <Route path="/ventas-del-dia" element={<VentasDelDia />} />
+          <Route path="/mas" element={<Mas />} />
+          <Route path="/compras" element={<Compras />} />
+          <Route path="/compras/nueva" element={<NuevaCompra />} />
+          <Route path="/gastos" element={<Gastos />} />
+        </>
       ) : (
-        <Route path="/mi-dia" element={<VentasDelDia />} />
+        <>
+          <Route path="/mi-dia" element={<VentasDelDia />} />
+        </>
       )}
       <Route path="*" element={<Navigate to="/venta" replace />} />
     </Routes>
