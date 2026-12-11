@@ -7,6 +7,7 @@ import { ClienteCredito, Credito } from './ui/pantallas/Credito';
 import { Entrada } from './ui/pantallas/Entrada';
 import { Gastos } from './ui/pantallas/Gastos';
 import { Mas } from './ui/pantallas/Mas';
+import { Panel } from './ui/pantallas/Panel';
 import { Venta } from './ui/pantallas/Venta';
 import { VentasDelDia } from './ui/pantallas/VentasDelDia';
 
@@ -19,6 +20,7 @@ function Rutas() {
       {esDueno ? (
         <>
           <Route path="/ventas-del-dia" element={<VentasDelDia />} />
+          <Route path="/panel" element={<Panel />} />
           <Route path="/mas" element={<Mas />} />
           <Route path="/compras" element={<Compras />} />
           <Route path="/compras/nueva" element={<NuevaCompra />} />

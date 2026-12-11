@@ -281,6 +281,8 @@ export const t = {
     sinVentas: 'Sin ventas',
     ventasPorDia: 'Ventas por día',
     graficoDescripcion: (dias: number, total: string) => `Gráfico de barras con las ventas de ${dias} días. Total: ${total}.`,
+    verTabla: 'Ver los montos en una tabla',
+    inventarioNuevo: 'Inventario después del ajuste',
     porPunto: 'Por punto de venta',
     porVendedor: 'Por vendedor',
     ventas: 'Ventas',
