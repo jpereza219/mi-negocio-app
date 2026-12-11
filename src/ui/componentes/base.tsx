@@ -61,10 +61,12 @@ export function Titulo({ children }: { children: ReactNode }) {
 /** Fila de etiqueta y valor, para resúmenes. */
 export function Fila({ etiqueta, valor, fuerte, tono }: { etiqueta: ReactNode; valor: ReactNode; fuerte?: boolean; tono?: 'verde' | 'rojo' }) {
   const color = tono === 'verde' ? 'text-green-800' : tono === 'rojo' ? 'text-red-800' : '';
+  // Los montos y cantidades cortos no se parten en dos líneas.
+  const corto = typeof valor === 'number' || (typeof valor === 'string' && valor.length <= 18) ? 'whitespace-nowrap' : '';
   return (
     <div className={`flex justify-between gap-3 py-1.5 ${fuerte ? 'font-bold text-lg' : ''}`}>
       <span className="text-slate-700">{etiqueta}</span>
-      <span className={`text-right font-semibold tabular-nums ${color}`}>{valor}</span>
+      <span className={`text-right font-semibold tabular-nums ${color} ${corto}`}>{valor}</span>
     </div>
   );
 }

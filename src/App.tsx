@@ -1,5 +1,7 @@
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ProveedorDeSesion, useSesion } from './sesion/Sesion';
+import { Cierre } from './ui/pantallas/Cierre';
+import { Cierres, PantallaDeCierre } from './ui/pantallas/Cierres';
 import { Compras, NuevaCompra } from './ui/pantallas/Compras';
 import { Entrada } from './ui/pantallas/Entrada';
 import { Gastos } from './ui/pantallas/Gastos';
@@ -12,6 +14,7 @@ function Rutas() {
   return (
     <Routes>
       <Route path="/venta" element={<Venta />} />
+      <Route path="/cierre" element={<Cierre />} />
       {esDueno ? (
         <>
           <Route path="/ventas-del-dia" element={<VentasDelDia />} />
@@ -19,6 +22,8 @@ function Rutas() {
           <Route path="/compras" element={<Compras />} />
           <Route path="/compras/nueva" element={<NuevaCompra />} />
           <Route path="/gastos" element={<Gastos />} />
+          <Route path="/cierres" element={<Cierres />} />
+          <Route path="/cierres/:id" element={<PantallaDeCierre />} />
         </>
       ) : (
         <>

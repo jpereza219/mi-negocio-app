@@ -229,7 +229,7 @@ export const t = {
     advertencia: 'Después del cierre no se podrán registrar ni anular ventas de este día.',
     confirmar: 'Confirmar cierre',
     hecho: 'El cierre del día está hecho.',
-    hechoPor: (nombre: string, hora: string) => `Cierre hecho por ${nombre} a las ${hora}.`,
+    hechoPor: (nombre: string, hora: string) => `Cierre hecho por ${nombre} a las ${hora}`,
     revisado: 'Revisado',
     sinRevisar: 'Sin revisar',
     revisadoPor: (nombre: string) => `Revisado por ${nombre}.`,
