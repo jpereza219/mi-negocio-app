@@ -50,7 +50,7 @@ export function Credito() {
   );
 }
 
-const FORMAS_ABONO: Abono['formaPago'][] = ['efectivo', 'transferencia', 'tarjeta', 'otro'];
+const FORMAS_ABONO: Abono['formaPago'][] = ['efectivo', 'transferencia', 'tarjeta', 'sinContacto', 'otro'];
 
 /** Saldo, historial y registro de abonos de un cliente. */
 export function ClienteCredito() {

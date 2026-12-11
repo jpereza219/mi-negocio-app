@@ -18,7 +18,7 @@ export interface ResumenCaja {
 export function resumenCaja(
   fondoInicial: Centavos, ventas: Venta[], abonos: Abono[], gastos: Gasto[], ajustes: Ajuste[] = [],
 ): ResumenCaja {
-  const porFormaPago: Record<FormaPago, Centavos> = { efectivo: 0, transferencia: 0, tarjeta: 0, credito: 0, otro: 0 };
+  const porFormaPago: Record<FormaPago, Centavos> = { efectivo: 0, transferencia: 0, tarjeta: 0, sinContacto: 0, credito: 0, otro: 0 };
   let totalVendido = 0;
   for (const v of vigentes(ventas)) {
     porFormaPago[v.formaPago] += v.total;

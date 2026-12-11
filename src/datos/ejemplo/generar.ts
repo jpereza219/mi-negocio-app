@@ -112,7 +112,7 @@ class Simulador {
     const venta: Venta = {
       ...this.sello(vendedor, punto.id, this.r.entre(4, 28)), productoId: producto.id, cantidad, precio: producto.precio, costo: e.costo, total, formaPago,
       clienteId: cliente?.id,
-      referencia: formaPago === 'transferencia' ? `TR-${this.r.entre(100000, 999999)}` : formaPago === 'tarjeta' ? `${this.r.entre(1000, 9999)}` : undefined,
+      referencia: formaPago === 'transferencia' ? `TR-${this.r.entre(100000, 999999)}` : formaPago === 'tarjeta' || formaPago === 'sinContacto' ? `${this.r.entre(1000, 9999)}` : undefined,
     };
     e.cantidad -= cantidad;
     this.lote.ventas.push(venta);
@@ -176,7 +176,7 @@ class Simulador {
 
 function formaDePago(r: ReturnType<typeof azar>): FormaPago {
   const x = r.sig();
-  return x < 0.74 ? 'efectivo' : x < 0.84 ? 'transferencia' : x < 0.9 ? 'tarjeta' : x < 0.98 ? 'credito' : 'otro';
+  return x < 0.7 ? 'efectivo' : x < 0.8 ? 'transferencia' : x < 0.85 ? 'tarjeta' : x < 0.91 ? 'sinContacto' : x < 0.98 ? 'credito' : 'otro';
 }
 
 /** Diferencia de caja de un día normal: casi siempre cuadra; a veces falta o sobra poco. */

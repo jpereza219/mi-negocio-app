@@ -96,7 +96,7 @@ export function DetalleDeCierre({ cierre }: { cierre: Cierre }) {
       </p>
       <Tarjeta>
         <Fila fuerte etiqueta={t.cierre.totalVendido} valor={formatearMonto(cierre.totalVendido)} />
-        {FORMAS_PAGO.map((f) => <Fila key={f} etiqueta={t.formasPago[f]} valor={formatearMonto(cierre.porFormaPago[f])} />)}
+        {FORMAS_PAGO.map((f) => <Fila key={f} etiqueta={t.formasPago[f]} valor={formatearMonto(cierre.porFormaPago[f] ?? 0)} />)}
       </Tarjeta>
       <Tarjeta>
         <Fila etiqueta={t.cierre.fondoInicial} valor={formatearMonto(cierre.fondoInicial)} />

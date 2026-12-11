@@ -136,14 +136,15 @@ describe('cierre de caja', () => {
         venta({ total: 30000 }),
         venta({ total: 20000, formaPago: 'transferencia' }),
         venta({ total: 10000, formaPago: 'tarjeta' }),
+        venta({ total: 6000, formaPago: 'sinContacto' }),
         venta({ total: 15000, formaPago: 'credito' }),
         venta({ total: 9000, anulada }),
       ],
       [abono({ monto: 5000 }), abono({ monto: 7000, formaPago: 'transferencia' })],
       [gasto({ monto: 4000 }), gasto({ monto: 9999, deCaja: false })],
     );
-    expect(r.totalVendido).toBe(75000);
-    expect(r.porFormaPago).toEqual({ efectivo: 30000, transferencia: 20000, tarjeta: 10000, credito: 15000, otro: 0 });
+    expect(r.totalVendido).toBe(81000);
+    expect(r.porFormaPago).toEqual({ efectivo: 30000, transferencia: 20000, tarjeta: 10000, sinContacto: 6000, credito: 15000, otro: 0 });
     expect(r.abonosEfectivo).toBe(5000);
     expect(r.abonosOtros).toBe(7000);
     expect(r.gastosCaja).toBe(4000);

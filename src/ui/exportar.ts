@@ -90,11 +90,11 @@ export function csvDeCompras(compras: Compra[], c: Catalogos): string {
 export function csvDeCierres(cierres: Cierre[], c: Catalogos): string {
   const e = t.csv;
   return aCsv(
-    [e.fecha, e.punto, e.usuario, e.fondo, e.totalVendido, t.formasPago.efectivo, t.formasPago.transferencia, t.formasPago.tarjeta,
+    [e.fecha, e.punto, e.usuario, e.fondo, e.totalVendido, t.formasPago.efectivo, t.formasPago.transferencia, t.formasPago.tarjeta, t.formasPago.sinContacto,
       t.formasPago.credito, t.formasPago.otro, t.cierre.abonosEfectivo, t.cierre.gastosCaja, e.esperado, e.contado, e.diferencia, e.alertaInventario, e.revisado],
     [...cierres].sort((a, b) => a.dia.localeCompare(b.dia)).map((x) => [
       formatearDia(x.dia), nombre(c.puntos, x.puntoId), nombre(c.usuarios, x.usuarioId), montoCsv(x.fondoInicial), montoCsv(x.totalVendido),
-      montoCsv(x.porFormaPago.efectivo), montoCsv(x.porFormaPago.transferencia), montoCsv(x.porFormaPago.tarjeta), montoCsv(x.porFormaPago.credito),
+      montoCsv(x.porFormaPago.efectivo), montoCsv(x.porFormaPago.transferencia), montoCsv(x.porFormaPago.tarjeta), montoCsv(x.porFormaPago.sinContacto ?? 0), montoCsv(x.porFormaPago.credito),
       montoCsv(x.porFormaPago.otro), montoCsv(x.abonosEfectivo), montoCsv(x.gastosCaja), montoCsv(x.esperado), montoCsv(x.contado), montoCsv(x.diferencia),
       x.inventario.some((m) => m.alerta) ? t.comun.si : t.comun.no, x.revisado ? t.comun.si : t.comun.no,
     ]),

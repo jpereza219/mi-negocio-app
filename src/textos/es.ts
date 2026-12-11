@@ -61,6 +61,7 @@ export const t = {
     efectivo: 'Efectivo',
     transferencia: 'Transferencia',
     tarjeta: 'Tarjeta',
+    sinContacto: 'Sin contacto',
     credito: 'Crédito',
     otro: 'Otro',
   } satisfies Record<FormaPago, string>,

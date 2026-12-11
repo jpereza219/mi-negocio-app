@@ -84,7 +84,7 @@ describe('flujo completo de un día (números revisados a mano)', () => {
       puntoId: punto.id, fondoInicial: 50000, contado: 145000, mediciones: [{ productoId: gasolina.id, medido: 117000 }], ahora,
     });
     expect(cierre.totalVendido).toBe(242500);
-    expect(cierre.porFormaPago).toEqual({ efectivo: 83500, transferencia: 60000, tarjeta: 24000, credito: 63000, otro: 12000 });
+    expect(cierre.porFormaPago).toEqual({ efectivo: 83500, transferencia: 60000, tarjeta: 24000, sinContacto: 0, credito: 63000, otro: 12000 });
     expect(cierre.abonosEfectivo).toBe(20000);
     expect(cierre.gastosCaja).toBe(5000);
     expect(cierre.esperado).toBe(148500);

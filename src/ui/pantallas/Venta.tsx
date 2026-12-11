@@ -15,8 +15,10 @@ import { SelectorDePunto } from '../componentes/SelectorDePunto';
 import { cant, mensajeDeError, unidadSingular } from '../formato';
 
 const ICONOS_PAGO: Record<FormaPago, NombreIcono> = {
-  efectivo: 'efectivo', transferencia: 'transferencia', tarjeta: 'tarjeta', credito: 'credito', otro: 'otro',
+  efectivo: 'efectivo', transferencia: 'transferencia', tarjeta: 'tarjeta', sinContacto: 'contacto', credito: 'credito', otro: 'otro',
 };
+/** Formas de pago que se cobran fuera de la app y llevan número de referencia opcional. */
+const CON_REFERENCIA: FormaPago[] = ['transferencia', 'tarjeta', 'sinContacto'];
 type ClienteElegido = { id?: string; nombre: string; telefono?: string } | undefined;
 
 /** Pantalla principal del vendedor. Caso común: escribir, "Registrar venta" y "Confirmar". */
@@ -78,8 +80,8 @@ export function Venta() {
     try {
       await registrarVenta(repo, usuario, {
         puntoId: punto.id, productoId: producto.id, cantidad, total, formaPago,
-        referencia: formaPago === 'transferencia' || formaPago === 'tarjeta' ? referencia : undefined,
-        captura: formaPago === 'transferencia' || formaPago === 'tarjeta' ? captura : undefined,
+        referencia: CON_REFERENCIA.includes(formaPago) ? referencia : undefined,
+        captura: CON_REFERENCIA.includes(formaPago) ? captura : undefined,
         clienteId: cliente?.id, clienteNuevo: cliente && !cliente.id ? { nombre: cliente.nombre, telefono: cliente.telefono } : undefined,
       });
       setExito(t.venta.registrada(formatearMonto(total)));
@@ -88,7 +90,7 @@ export function Venta() {
     } catch (e) { setError(mensajeDeError(e)); } finally { setOcupado(false); }
   };
 
-  const conReferencia = formaPago === 'transferencia' || formaPago === 'tarjeta';
+  const conReferencia = CON_REFERENCIA.includes(formaPago);
   return (
     <Pantalla titulo={t.venta.titulo}>
       <SelectorDePunto />

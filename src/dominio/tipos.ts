@@ -15,8 +15,9 @@ export type Dia = string;
 export type Unidad = 'litro' | 'galon' | 'barril' | 'viaje' | 'cilindro' | 'unidad';
 export const UNIDADES: Unidad[] = ['litro', 'galon', 'barril', 'viaje', 'cilindro', 'unidad'];
 
-export type FormaPago = 'efectivo' | 'transferencia' | 'tarjeta' | 'credito' | 'otro';
-export const FORMAS_PAGO: FormaPago[] = ['efectivo', 'transferencia', 'tarjeta', 'credito', 'otro'];
+/** 'sinContacto': cobro con tarjeta o celular acercado, hecho con la app del banco. La app solo lo registra. */
+export type FormaPago = 'efectivo' | 'transferencia' | 'tarjeta' | 'sinContacto' | 'credito' | 'otro';
+export const FORMAS_PAGO: FormaPago[] = ['efectivo', 'transferencia', 'tarjeta', 'sinContacto', 'credito', 'otro'];
 
 export type Rol = 'dueno' | 'vendedor';
 

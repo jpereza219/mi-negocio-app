@@ -43,6 +43,7 @@
 - Dependencias: react, react-dom, react-router-dom, dexie, dexie-react-hooks; para desarrollo: vite, typescript, tailwindcss, vite-plugin-pwa, vitest, fake-indexeddb.
 
 ### Pagos
+- "Sin contacto" es una forma de pago propia para registrar cobros hechos acercando la tarjeta o el celular con la app del banco (TapiYa, HIT). Lleva referencia y foto opcionales, y sale separada en el cierre, el panel y el CSV. La app no cobra: el cobro sin contacto dentro de la app es el nivel 3 del concepto y depende de que un banco ofrezca esa tecnología a terceros.
 - La app solo registra. `src/pagos/ProveedorDePago.ts` define `crearCobro(monto, descripcion)` con una implementación vacía y las reglas para integrar una pasarela con la cuenta de cada comerciante.
 
 ## Pendiente para la versión con nube
