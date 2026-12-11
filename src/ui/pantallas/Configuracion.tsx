@@ -1,0 +1,268 @@
+import { useState, type ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { guardarAdjunto, guardarNegocio, guardarProducto, guardarPunto, guardarUsuario, nuevoId, repo, useConsulta } from '../../datos';
+import { cantidadATexto, leerCantidad } from '../../dominio/cantidades';
+import { formatearMonto, leerMonto, montoATexto } from '../../dominio/dinero';
+import { diaDe, formatearDia } from '../../dominio/periodos';
+import { UNIDADES, type Presentacion, type Producto, type Punto, type Unidad, type Usuario } from '../../dominio/tipos';
+import { useSesion } from '../../sesion/Sesion';
+import { t } from '../../textos/es';
+import {
+  Aviso, Boton, Campo, CampoFoto, CampoNumerico, Dialogo, ElementoLista, Etiqueta, ImagenAdjunta, Opciones, Pantalla, Selector, Tarjeta, Titulo,
+} from '../componentes';
+import { cant, mensajeDeError, unidadPlural, unidadSingular } from '../formato';
+import { CargarEjemplo } from './Entrada';
+
+export function Configuracion() {
+  const navegar = useNavigate();
+  return (
+    <Pantalla titulo={t.config.titulo} volver>
+      <ElementoLista icono="tienda" titulo={t.config.negocio} onClick={() => navegar('/configuracion/negocio')} />
+      <ElementoLista icono="venta" titulo={t.config.puntos} onClick={() => navegar('/configuracion/puntos')} />
+      <ElementoLista icono="compra" titulo={t.config.productos} onClick={() => navegar('/configuracion/productos')} />
+      <ElementoLista icono="usuario" titulo={t.config.usuarios} onClick={() => navegar('/configuracion/usuarios')} />
+      <ElementoLista icono="qr" titulo={t.config.transferencia} onClick={() => navegar('/configuracion/transferencia')} />
+      <Tarjeta>
+        <Titulo>{t.config.ejemplo}</Titulo>
+        <CargarEjemplo />
+      </Tarjeta>
+    </Pantalla>
+  );
+}
+
+/** Estado y acción comunes de los formularios: guarda, muestra el error o avisa que se guardó. */
+function useGuardar() {
+  const [error, setError] = useState('');
+  const [listo, setListo] = useState(false);
+  const guardar = async (accion: () => Promise<unknown>, alTerminar?: () => void) => {
+    setError(''); setListo(false);
+    try { await accion(); setListo(true); alTerminar?.(); } catch (e) { setError(mensajeDeError(e)); }
+  };
+  const avisos: ReactNode = (
+    <>
+      {error && <Aviso tipo="error">{error}</Aviso>}
+      {listo && <Aviso tipo="exito">{t.comun.guardado}</Aviso>}
+    </>
+  );
+  return { guardar, avisos, error };
+}
+
+const estado = (activo: boolean) => <Etiqueta tono={activo ? 'verde' : 'gris'} icono={activo ? 'ok' : undefined}>{activo ? t.comun.activo : t.comun.inactivo}</Etiqueta>;
+const opcionesActivo = [{ valor: 'si' as const, texto: t.comun.activo }, { valor: 'no' as const, texto: t.comun.inactivo }];
+
+export function ConfigNegocio() {
+  const { negocio, usuario } = useSesion();
+  const [nombre, setNombre] = useState(negocio.nombre);
+  const [tolerancia, setTolerancia] = useState(String(negocio.toleranciaInventarioPct));
+  const [insuficiente, setInsuficiente] = useState(negocio.inventarioInsuficiente);
+  const { guardar, avisos } = useGuardar();
+  return (
+    <Pantalla titulo={t.config.negocio} volver>
+      <Campo etiqueta={t.config.nombreNegocio} valor={nombre} onCambio={setNombre} maximo={60} />
+      <p><span className="font-semibold">{t.config.moneda}:</span> {t.config.lempiras}</p>
+      <h2 className="text-lg font-bold mt-2">{t.config.reglas}</h2>
+      <CampoNumerico etiqueta={t.config.tolerancia} ayuda={t.config.toleranciaAyuda} decimales={1} valor={tolerancia} onCambio={setTolerancia} mostrar={(v) => `${Number(v) || 0} %`} />
+      <Opciones etiqueta={t.config.insuficiente} columnas={1} valor={insuficiente} onCambio={setInsuficiente}
+        opciones={[{ valor: 'avisar', texto: t.config.avisar }, { valor: 'bloquear', texto: t.config.bloquear }]} />
+      {avisos}
+      <Boton icono="ok" onClick={() => guardar(() => guardarNegocio(repo, usuario, {
+        ...negocio, nombre: nombre.trim(), toleranciaInventarioPct: Number(tolerancia) || 0, inventarioInsuficiente: insuficiente,
+      }))}>{t.comun.guardar}</Boton>
+    </Pantalla>
+  );
+}
+
+export function ConfigTransferencia() {
+  const { negocio, usuario } = useSesion();
+  const d = negocio.transferencia;
+  const [f, setF] = useState({ banco: d?.banco ?? '', tipoCuenta: d?.tipoCuenta ?? '', numeroCuenta: d?.numeroCuenta ?? '', titular: d?.titular ?? '' });
+  const [qr, setQr] = useState<Blob>();
+  const [qrId, setQrId] = useState(d?.qrAdjuntoId);
+  const { guardar, avisos } = useGuardar();
+  const alGuardar = () => guardar(async () => {
+    const qrAdjuntoId = qr ? await guardarAdjunto(repo, negocio.id, qr) : qrId;
+    await guardarNegocio(repo, usuario, { ...negocio, transferencia: { ...f, qrAdjuntoId } });
+    setQrId(qrAdjuntoId); setQr(undefined);
+  });
+  return (
+    <Pantalla titulo={t.config.transferencia} volver>
+      <p className="text-slate-700">{t.config.transferenciaAyuda}</p>
+      <Campo etiqueta={t.venta.banco} valor={f.banco} onCambio={(banco) => setF({ ...f, banco })} maximo={40} />
+      <Campo etiqueta={t.venta.tipoCuenta} valor={f.tipoCuenta} onCambio={(tipoCuenta) => setF({ ...f, tipoCuenta })} maximo={30} />
+      <Campo etiqueta={t.venta.numeroCuenta} tipo="tel" valor={f.numeroCuenta} onCambio={(numeroCuenta) => setF({ ...f, numeroCuenta })} maximo={30} />
+      <Campo etiqueta={t.venta.titular} valor={f.titular} onCambio={(titular) => setF({ ...f, titular })} maximo={60} />
+      {!qr && qrId && (
+        <div>
+          <ImagenAdjunta id={qrId} alt={t.config.qr} className="max-h-40 rounded-xl border border-slate-300 mb-2" />
+          <Boton variante="secundario" onClick={() => setQrId(undefined)}>{t.comun.quitarFoto}</Boton>
+        </div>
+      )}
+      <CampoFoto etiqueta={t.config.qr} archivo={qr} onCambio={setQr} />
+      {avisos}
+      <Boton icono="ok" onClick={alGuardar}>{t.comun.guardar}</Boton>
+    </Pantalla>
+  );
+}
+
+export function ConfigPuntos() {
+  const { negocio, usuario } = useSesion();
+  const puntos = useConsulta(async () => (await repo.listar('puntos', { negocioId: negocio.id })).sort((a, b) => a.nombre.localeCompare(b.nombre)), [negocio.id]);
+  const [editar, setEditar] = useState<Punto>();
+  const nuevo = (): Punto => ({ id: nuevoId(), negocioId: negocio.id, nombre: '', tipo: 'fijo', fondoInicial: 0, activo: true, creadoEn: new Date().toISOString() });
+  return (
+    <Pantalla titulo={t.config.puntos} volver>
+      <Boton icono="agregar" onClick={() => setEditar(nuevo())}>{t.config.nuevoPunto}</Boton>
+      {puntos?.map((p) => (
+        <ElementoLista key={p.id} titulo={p.nombre} detalle={`${t.tiposPunto[p.tipo]} · ${t.config.fondoSugerido}: ${formatearMonto(p.fondoInicial)}`}
+          derecha={estado(p.activo)} onClick={() => setEditar(p)} />
+      ))}
+      {editar && <EditarPunto punto={editar} onCerrar={() => setEditar(undefined)} onGuardar={(p) => guardarPunto(repo, usuario, p)} />}
+    </Pantalla>
+  );
+}
+
+function EditarPunto({ punto, onGuardar, onCerrar }: { punto: Punto; onGuardar: (p: Punto) => Promise<void>; onCerrar: () => void }) {
+  const [p, setP] = useState(punto);
+  const [fondo, setFondo] = useState(montoATexto(punto.fondoInicial));
+  const { guardar, error } = useGuardar();
+  return (
+    <Dialogo titulo={t.config.editarPunto} onCerrar={onCerrar}>
+      <Campo etiqueta={t.comun.nombre} ayuda={t.entrada.nombrePuntoAyuda} valor={p.nombre} onCambio={(nombre) => setP({ ...p, nombre })} maximo={40} />
+      <Opciones etiqueta={t.config.tipoPunto} valor={p.tipo} onCambio={(tipo) => setP({ ...p, tipo })}
+        opciones={[{ valor: 'fijo', texto: t.tiposPunto.fijo }, { valor: 'movil', texto: t.tiposPunto.movil }]} />
+      <CampoNumerico etiqueta={t.config.fondoSugerido} ayuda={t.cierre.fondoAyuda} decimales={2} valor={fondo} onCambio={setFondo} mostrar={(v) => formatearMonto(leerMonto(v) ?? 0)} />
+      <Opciones oculta etiqueta={t.comun.activo} valor={p.activo ? 'si' : 'no'} onCambio={(v) => setP({ ...p, activo: v === 'si' })} opciones={opcionesActivo} />
+      {error && <Aviso tipo="error">{error}</Aviso>}
+      <Boton icono="ok" onClick={() => guardar(() => onGuardar({ ...p, nombre: p.nombre.trim(), fondoInicial: leerMonto(fondo) ?? 0 }), onCerrar)}>{t.comun.guardar}</Boton>
+      <Boton variante="secundario" onClick={onCerrar}>{t.comun.cancelar}</Boton>
+    </Dialogo>
+  );
+}
+
+export function ConfigProductos() {
+  const { negocio, usuario } = useSesion();
+  const productos = useConsulta(async () => (await repo.listar('productos', { negocioId: negocio.id })).sort((a, b) => a.nombre.localeCompare(b.nombre)), [negocio.id]);
+  const [editar, setEditar] = useState<Producto>();
+  const nuevo = (): Producto => ({ id: nuevoId(), negocioId: negocio.id, nombre: '', unidad: 'litro', precio: 0, umbralBajo: 0, presentaciones: [], activo: true, creadoEn: new Date().toISOString() });
+  return (
+    <Pantalla titulo={t.config.productos} volver>
+      <Boton icono="agregar" onClick={() => setEditar(nuevo())}>{t.config.nuevoProducto}</Boton>
+      {productos?.map((p) => (
+        <ElementoLista key={p.id} titulo={p.nombre} detalle={t.venta.precioPor(formatearMonto(p.precio), unidadSingular(p.unidad))}
+          derecha={estado(p.activo)} onClick={() => setEditar(p)} />
+      ))}
+      {editar && <EditarProducto producto={editar} esNuevo={!productos?.some((p) => p.id === editar.id)} onCerrar={() => setEditar(undefined)}
+        onGuardar={(p) => guardarProducto(repo, usuario, p)} />}
+    </Pantalla>
+  );
+}
+
+function EditarProducto({ producto, esNuevo, onGuardar, onCerrar }: { producto: Producto; esNuevo: boolean; onGuardar: (p: Producto) => Promise<void>; onCerrar: () => void }) {
+  const { negocio } = useSesion();
+  const [p, setP] = useState(producto);
+  const [precio, setPrecio] = useState(producto.precio ? montoATexto(producto.precio) : '');
+  const [umbral, setUmbral] = useState(cantidadATexto(producto.umbralBajo));
+  const [pres, setPres] = useState(producto.presentaciones.map((x) => ({ unidad: x.unidad, equivale: cantidadATexto(x.equivale) })));
+  const { guardar, error } = useGuardar();
+  const historial = useConsulta(async () =>
+    (await repo.listar('cambiosDePrecio', { negocioId: negocio.id })).filter((c) => c.productoId === producto.id).sort((a, b) => b.creadoEn.localeCompare(a.creadoEn)),
+  [producto.id]);
+  const libres = UNIDADES.filter((u) => u !== p.unidad && !pres.some((x) => x.unidad === u));
+  const alGuardar = () => guardar(() => {
+    const presentaciones: Presentacion[] = pres.map((x) => ({ unidad: x.unidad, equivale: leerCantidad(x.equivale) ?? 0 })).filter((x) => x.equivale > 0 && x.unidad !== p.unidad);
+    return onGuardar({ ...p, nombre: p.nombre.trim(), precio: leerMonto(precio) ?? 0, umbralBajo: leerCantidad(umbral) ?? 0, presentaciones });
+  }, onCerrar);
+
+  return (
+    <Dialogo titulo={t.config.editarProducto} onCerrar={onCerrar}>
+      <Campo etiqueta={t.comun.nombre} valor={p.nombre} onCambio={(nombre) => setP({ ...p, nombre })} maximo={40} />
+      {esNuevo
+        ? <Selector<Unidad> etiqueta={t.config.unidad} valor={p.unidad} onCambio={(unidad) => { setP({ ...p, unidad }); setPres(pres.filter((x) => x.unidad !== unidad)); }}
+            opciones={UNIDADES.map((u) => ({ valor: u, texto: unidadSingular(u) }))} />
+        : <p><span className="font-semibold">{t.config.unidad}:</span> {unidadSingular(p.unidad)}</p>}
+      <CampoNumerico etiqueta={t.config.precioVenta(unidadSingular(p.unidad))} decimales={2} valor={precio} onCambio={setPrecio} mostrar={(v) => formatearMonto(leerMonto(v) ?? 0)} />
+      <CampoNumerico etiqueta={t.config.umbral} decimales={3} valor={umbral} onCambio={setUmbral} mostrar={(v) => cant(leerCantidad(v) ?? 0, p.unidad)} />
+
+      <Tarjeta className="flex flex-col gap-2">
+        <h3 className="font-bold">{t.config.otrasUnidades}</h3>
+        {pres.map((x, i) => (
+          <div key={x.unidad} className="border-t border-slate-200 pt-2">
+            <CampoNumerico etiqueta={t.config.equivalencia(unidadSingular(x.unidad), unidadPlural(p.unidad))} decimales={3} valor={x.equivale}
+              onCambio={(v) => setPres(pres.map((y, j) => (j === i ? { ...y, equivale: v } : y)))} mostrar={(v) => cant(leerCantidad(v) ?? 0, p.unidad)} />
+            <Boton variante="plano" ancho={false} className="px-0" onClick={() => setPres(pres.filter((_, j) => j !== i))}>{t.config.quitarUnidad}: {unidadSingular(x.unidad)}</Boton>
+          </div>
+        ))}
+        {libres.length > 0 && (
+          <Selector etiqueta={t.config.agregarUnidad} valor="" onCambio={(u) => u && setPres([...pres, { unidad: u as Unidad, equivale: '' }])}
+            opciones={[{ valor: '', texto: t.comun.elegir }, ...libres.map((u) => ({ valor: u, texto: unidadSingular(u) }))]} />
+        )}
+      </Tarjeta>
+
+      <Opciones oculta etiqueta={t.comun.activo} valor={p.activo ? 'si' : 'no'} onCambio={(v) => setP({ ...p, activo: v === 'si' })} opciones={opcionesActivo} />
+      {error && <Aviso tipo="error">{error}</Aviso>}
+      <Boton icono="ok" onClick={alGuardar}>{t.comun.guardar}</Boton>
+      <Boton variante="secundario" onClick={onCerrar}>{t.comun.cancelar}</Boton>
+
+      {historial && historial.length > 0 && (
+        <Tarjeta>
+          <h3 className="font-bold">{t.config.historialPrecios}</h3>
+          {historial.map((c) => (
+            <p key={c.id} className="py-1 border-t border-slate-200 first:border-0">
+              <span className="text-slate-700">{formatearDia(diaDe(new Date(c.creadoEn)))}: </span>
+              <span className="font-semibold tabular-nums">
+                {c.anterior ? t.config.cambioPrecio(formatearMonto(c.anterior), formatearMonto(c.nuevo)) : t.config.precioInicial(formatearMonto(c.nuevo))}
+              </span>
+            </p>
+          ))}
+        </Tarjeta>
+      )}
+    </Dialogo>
+  );
+}
+
+export function ConfigUsuarios() {
+  const { negocio, usuario, puntos } = useSesion();
+  const usuarios = useConsulta(async () => (await repo.listar('usuarios', { negocioId: negocio.id })).sort((a, b) => a.nombre.localeCompare(b.nombre)), [negocio.id]);
+  const [editar, setEditar] = useState<Usuario>();
+  const nuevo = (): Usuario => ({ id: nuevoId(), negocioId: negocio.id, nombre: '', rol: 'vendedor', pin: '', puntoId: puntos[0]?.id, activo: true, creadoEn: new Date().toISOString() });
+  return (
+    <Pantalla titulo={t.config.usuarios} volver>
+      <Boton icono="agregar" onClick={() => setEditar(nuevo())}>{t.config.nuevoUsuario}</Boton>
+      {usuarios?.map((u) => (
+        <ElementoLista key={u.id} icono="usuario" titulo={u.nombre}
+          detalle={[t.roles[u.rol], puntos.find((p) => p.id === u.puntoId)?.nombre].filter(Boolean).join(' · ')} derecha={estado(u.activo)} onClick={() => setEditar(u)} />
+      ))}
+      {editar && <EditarUsuario editado={editar} esPropio={editar.id === usuario.id} puntos={puntos} onCerrar={() => setEditar(undefined)}
+        onGuardar={(u) => guardarUsuario(repo, usuario, u)} />}
+    </Pantalla>
+  );
+}
+
+function EditarUsuario({ editado, esPropio, puntos, onGuardar, onCerrar }: {
+  editado: Usuario; esPropio: boolean; puntos: Punto[]; onGuardar: (u: Usuario) => Promise<void>; onCerrar: () => void;
+}) {
+  const [u, setU] = useState(editado);
+  const { guardar, error } = useGuardar();
+  return (
+    <Dialogo titulo={t.config.editarUsuario} onCerrar={onCerrar}>
+      <Campo etiqueta={t.comun.nombre} valor={u.nombre} onCambio={(nombre) => setU({ ...u, nombre })} maximo={40} />
+      <Campo etiqueta={t.comun.telefono} opcional tipo="tel" valor={u.telefono ?? ''} onCambio={(telefono) => setU({ ...u, telefono })} maximo={20} />
+      {/* El dueño no puede quitarse a sí mismo el acceso. */}
+      {!esPropio && (
+        <Opciones etiqueta={t.config.rol} valor={u.rol} onCambio={(rol) => setU({ ...u, rol })}
+          opciones={[{ valor: 'vendedor', texto: t.roles.vendedor }, { valor: 'dueno', texto: t.roles.dueno }]} />
+      )}
+      {u.rol === 'vendedor' && (
+        <Selector etiqueta={t.config.puntoAsignado} valor={u.puntoId ?? ''} onCambio={(puntoId) => setU({ ...u, puntoId })}
+          opciones={puntos.map((p) => ({ valor: p.id, texto: p.nombre }))} />
+      )}
+      <Campo etiqueta={t.config.pin} tipo="tel" maximo={4} valor={u.pin} onCambio={(pin) => setU({ ...u, pin: pin.replace(/\D/g, '') })} />
+      {!esPropio && <Opciones oculta etiqueta={t.comun.activo} valor={u.activo ? 'si' : 'no'} onCambio={(v) => setU({ ...u, activo: v === 'si' })} opciones={opcionesActivo} />}
+      {error && <Aviso tipo="error">{error}</Aviso>}
+      <Boton icono="ok" onClick={() => guardar(() => onGuardar({
+        ...u, nombre: u.nombre.trim(), telefono: u.telefono?.trim() || undefined, puntoId: u.rol === 'vendedor' ? u.puntoId : undefined,
+      }), onCerrar)}>{t.comun.guardar}</Boton>
+      <Boton variante="secundario" onClick={onCerrar}>{t.comun.cancelar}</Boton>
+    </Dialogo>
+  );
+}

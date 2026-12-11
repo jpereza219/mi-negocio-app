@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { crearNegocio, repo, useConsulta } from '../../datos';
+import { cargarEjemplo } from '../../datos/ejemplo';
 import type { Negocio, Usuario } from '../../dominio/tipos';
 import { t } from '../../textos/es';
 import { Aviso, Boton, Campo, ElementoLista, Encabezado, Teclado } from '../componentes';
@@ -48,9 +49,23 @@ export function Entrada({ onEntrar }: { onEntrar: (u: Usuario) => void }) {
   );
 }
 
-/** Se completa en la etapa de datos de ejemplo. */
+/** Botón "Cargar datos de ejemplo": crea los dos negocios de demostración. */
 export function CargarEjemplo() {
-  return null;
+  const [estado, setEstado] = useState<'inicial' | 'cargando' | 'listo'>('inicial');
+  const [error, setError] = useState('');
+  const cargar = async () => {
+    setEstado('cargando'); setError('');
+    try { await cargarEjemplo(repo); setEstado('listo'); } catch (e) { setError(mensajeDeError(e)); setEstado('inicial'); }
+  };
+  return (
+    <div className="flex flex-col gap-2">
+      <Boton variante="secundario" icono="descargar" disabled={estado === 'cargando'} onClick={cargar}>
+        {estado === 'cargando' ? t.entrada.cargando : t.entrada.cargarEjemplo}
+      </Boton>
+      {estado === 'listo' ? <Aviso tipo="exito">{t.entrada.ejemploCargado}</Aviso> : <p className="text-sm text-slate-700">{t.entrada.ejemploExplicacion}</p>}
+      {error && <Aviso tipo="error">{error}</Aviso>}
+    </div>
+  );
 }
 
 function Usuarios({ negocio, onElegir, onVolver, onNuevo }: { negocio: Negocio; onElegir: (u: Usuario) => void; onVolver?: () => void; onNuevo: () => void }) {

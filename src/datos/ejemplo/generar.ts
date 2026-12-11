@@ -1,0 +1,292 @@
+import { diferenciaDeCaja, resumenCaja } from '../../dominio/caja';
+import { aUnidadBase } from '../../dominio/cantidades';
+import { costoTrasCompra } from '../../dominio/costo';
+import { saldosPorCliente } from '../../dominio/credito';
+import { diferenciaDeInventario } from '../../dominio/inventario';
+import { diaDe, fechaDe, sumarDias } from '../../dominio/periodos';
+import { cantidadPorMonto, totalPorCantidad } from '../../dominio/precio';
+import {
+  idExistencia, type Abono, type Ajuste, type Cierre, type Cliente, type Compra, type Dia, type Existencia, type FormaPago, type Gasto,
+  type Negocio, type Producto, type Punto, type Unidad, type Usuario, type Venta,
+} from '../../dominio/tipos';
+import type { Lote } from '../repositorio';
+
+/** Generador de números con semilla fija: los datos de ejemplo salen iguales cada vez. */
+function azar(semilla: number) {
+  let a = semilla >>> 0;
+  const sig = () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let x = Math.imul(a ^ (a >>> 15), 1 | a);
+    x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+  };
+  return {
+    sig,
+    entre: (min: number, max: number) => min + Math.floor(sig() * (max - min + 1)),
+    uno: <T>(xs: T[]): T => xs[Math.floor(sig() * xs.length)],
+    prob: (p: number) => sig() < p,
+  };
+}
+
+const DIAS = 30;
+const PIN_EJEMPLO = '1234';
+
+/** Lleva el inventario, el costo y los movimientos de un negocio de ejemplo, día por día. */
+class Simulador {
+  lote: Required<Pick<Lote, 'usuarios' | 'puntos' | 'productos' | 'cambiosDePrecio' | 'clientes' | 'compras' | 'gastos' | 'ventas' | 'abonos' | 'cierres' | 'ajustes'>> = {
+    usuarios: [], puntos: [], productos: [], cambiosDePrecio: [], clientes: [], compras: [], gastos: [], ventas: [], abonos: [], cierres: [], ajustes: [],
+  };
+  existencias = new Map<string, Existencia>();
+  private n = 0;
+  private minuto = 0;
+  dia: Dia = '';
+
+  constructor(public negocio: Negocio, public r: ReturnType<typeof azar>) {}
+
+  id() { return crypto.randomUUID(); }
+
+  empezarDia(dia: Dia) { this.dia = dia; this.minuto = 7 * 60 + this.r.entre(0, 20); }
+
+  /** Hora siguiente dentro del día, siempre creciente. */
+  private hora(avance: number): string {
+    this.minuto = Math.min(this.minuto + avance, 20 * 60);
+    const f = fechaDe(this.dia);
+    f.setHours(Math.floor(this.minuto / 60), this.minuto % 60, this.n++ % 60, 0);
+    return f.toISOString();
+  }
+
+  private sello(usuario: Usuario, puntoId: string, avance = 12) {
+    return { id: this.id(), negocioId: this.negocio.id, puntoId, usuarioId: usuario.id, dia: this.dia, creadoEn: this.hora(avance) };
+  }
+
+  usuario(nombre: string, rol: Usuario['rol'], punto?: Punto, telefono?: string): Usuario {
+    const u: Usuario = { id: this.id(), negocioId: this.negocio.id, nombre, rol, pin: PIN_EJEMPLO, puntoId: punto?.id, telefono, activo: true, creadoEn: this.negocio.creadoEn };
+    this.lote.usuarios.push(u);
+    return u;
+  }
+
+  punto(nombre: string, tipo: Punto['tipo'], fondoInicial: number): Punto {
+    const p: Punto = { id: this.id(), negocioId: this.negocio.id, nombre, tipo, fondoInicial, activo: true, creadoEn: this.negocio.creadoEn };
+    this.lote.puntos.push(p);
+    return p;
+  }
+
+  producto(dueno: Usuario, d: Pick<Producto, 'nombre' | 'unidad' | 'precio' | 'umbralBajo' | 'presentaciones'>): Producto {
+    const p: Producto = { id: this.id(), negocioId: this.negocio.id, activo: true, creadoEn: this.negocio.creadoEn, ...d };
+    this.lote.productos.push(p);
+    this.lote.cambiosDePrecio.push({ id: this.id(), negocioId: this.negocio.id, productoId: p.id, anterior: 0, nuevo: p.precio, usuarioId: dueno.id, creadoEn: this.negocio.creadoEn });
+    return p;
+  }
+
+  cliente(dueno: Usuario, nombre: string, telefono: string): Cliente {
+    const c: Cliente = { id: this.id(), negocioId: this.negocio.id, usuarioId: dueno.id, nombre, telefono, creadoEn: this.negocio.creadoEn };
+    this.lote.clientes.push(c);
+    return c;
+  }
+
+  existencia(punto: Punto, producto: Producto): Existencia {
+    const id = idExistencia(punto.id, producto.id);
+    let e = this.existencias.get(id);
+    if (!e) {
+      e = { id, negocioId: this.negocio.id, puntoId: punto.id, productoId: producto.id, cantidad: 0, costo: 0 };
+      this.existencias.set(id, e);
+    }
+    return e;
+  }
+
+  comprar(dueno: Usuario, punto: Punto, producto: Producto, cantidadEscrita: number, unidad: Unidad, costoTotal: number, proveedor: string) {
+    const e = this.existencia(punto, producto);
+    const cantidad = aUnidadBase(cantidadEscrita, producto.presentaciones.find((p) => p.unidad === unidad));
+    const costoDespues = costoTrasCompra(e.cantidad, e.costo, cantidad, costoTotal);
+    const compra: Compra = {
+      ...this.sello(dueno, punto.id, 3), productoId: producto.id, cantidad, cantidadEscrita, unidadEscrita: unidad, costoTotal, proveedor,
+      inventarioAntes: e.cantidad, costoAntes: e.costo, costoDespues, precioVigente: producto.precio,
+    };
+    e.cantidad += cantidad;
+    e.costo = costoDespues;
+    this.lote.compras.push(compra);
+  }
+
+  vender(vendedor: Usuario, punto: Punto, producto: Producto, cantidad: number, total: number, formaPago: FormaPago, cliente?: Cliente) {
+    const e = this.existencia(punto, producto);
+    const venta: Venta = {
+      ...this.sello(vendedor, punto.id, this.r.entre(4, 28)), productoId: producto.id, cantidad, precio: producto.precio, costo: e.costo, total, formaPago,
+      clienteId: cliente?.id,
+      referencia: formaPago === 'transferencia' ? `TR-${this.r.entre(100000, 999999)}` : formaPago === 'tarjeta' ? `${this.r.entre(1000, 9999)}` : undefined,
+    };
+    e.cantidad -= cantidad;
+    this.lote.ventas.push(venta);
+    return venta;
+  }
+
+  gastar(dueno: Usuario, punto: Punto, concepto: string, monto: number, deCaja: boolean) {
+    const g: Gasto = { ...this.sello(dueno, punto.id, 5), concepto, monto, deCaja };
+    this.lote.gastos.push(g);
+  }
+
+  /** Abono parcial de un cliente con saldo. */
+  abonar(dueno: Usuario, punto: Punto, formaPago: Abono['formaPago']) {
+    const saldos = [...saldosPorCliente(this.lote.ventas, this.lote.abonos)].filter(([, s]) => s >= 10000);
+    if (!saldos.length) return;
+    const [clienteId, saldo] = this.r.uno(saldos);
+    const monto = Math.min(saldo, Math.max(5000, Math.round((saldo * this.r.entre(40, 100)) / 100 / 1000) * 1000));
+    this.lote.abonos.push({ ...this.sello(dueno, punto.id, 6), clienteId, monto, formaPago });
+  }
+
+  /**
+   * Cierre del día de un punto. `faltaCaja` es lo que falta (o sobra, si es negativo) al contar.
+   * `mermaPct` es el porcentaje de producto que falta al medir; undefined = no se midió.
+   */
+  cerrar(vendedor: Usuario, dueno: Usuario, punto: Punto, productos: Producto[], faltaCaja: number, mermaPct: number | undefined, revisar: boolean) {
+    const delDia = <T extends { dia: Dia; puntoId: string }>(xs: T[]) => xs.filter((x) => x.dia === this.dia && x.puntoId === punto.id);
+    const caja = resumenCaja(punto.fondoInicial, delDia(this.lote.ventas), delDia(this.lote.abonos), delDia(this.lote.gastos));
+    const contado = Math.max(0, caja.esperado - faltaCaja);
+    this.minuto = Math.max(this.minuto, 18 * 60);
+    const cierre: Cierre = {
+      ...this.sello(vendedor, punto.id, 10), fondoInicial: punto.fondoInicial, ...caja, contado, diferencia: diferenciaDeCaja(contado, caja.esperado), inventario: [],
+    };
+    if (mermaPct !== undefined) {
+      for (const p of productos) {
+        const e = this.existencia(punto, p);
+        if (e.cantidad <= 0) continue;
+        const medido = Math.round((e.cantidad * (1 - mermaPct / 100)) / 100) * 100;
+        const d = diferenciaDeInventario(medido, e.cantidad, this.negocio.toleranciaInventarioPct);
+        cierre.inventario.push({ productoId: p.id, esperado: e.cantidad, medido, diferencia: d.diferencia, alerta: d.alerta });
+      }
+    }
+    if (revisar) {
+      const cuando = fechaDe(sumarDias(this.dia, 1));
+      cuando.setHours(8, 15);
+      cierre.revisado = { por: dueno.id, cuando: cuando.toISOString() };
+      // El dueño acepta las diferencias dentro de lo permitido: se genera un ajuste con motivo.
+      for (const m of cierre.inventario) {
+        if (m.alerta || m.diferencia === 0) continue;
+        const ajuste: Ajuste = {
+          id: this.id(), negocioId: this.negocio.id, puntoId: punto.id, usuarioId: dueno.id, dia: sumarDias(this.dia, 1), creadoEn: cuando.toISOString(),
+          tipo: 'inventario', productoId: m.productoId, cantidad: m.diferencia, cierreId: cierre.id, motivo: 'Diferencia normal al medir',
+        };
+        m.ajusteId = ajuste.id;
+        this.existencias.get(idExistencia(punto.id, m.productoId))!.cantidad += m.diferencia;
+        this.lote.ajustes.push(ajuste);
+      }
+    }
+    this.lote.cierres.push(cierre);
+  }
+}
+
+function formaDePago(r: ReturnType<typeof azar>): FormaPago {
+  const x = r.sig();
+  return x < 0.74 ? 'efectivo' : x < 0.84 ? 'transferencia' : x < 0.9 ? 'tarjeta' : x < 0.98 ? 'credito' : 'otro';
+}
+
+/** Diferencia de caja de un día normal: casi siempre cuadra; a veces falta o sobra poco. */
+function faltaNormal(r: ReturnType<typeof azar>): number {
+  if (r.prob(0.65)) return 0;
+  return r.uno([500, 1000, 1500, 2000, -500, -1000]);
+}
+
+function negocioBase(nombre: string, creadoEn: string, transferencia: Negocio['transferencia']): Negocio {
+  return { id: crypto.randomUUID(), nombre, moneda: 'HNL', toleranciaInventarioPct: 1, inventarioInsuficiente: 'avisar', transferencia, esEjemplo: true, creadoEn };
+}
+
+function combustible(hoy: Dia, r: ReturnType<typeof azar>): Lote {
+  const inicio = fechaDe(sumarDias(hoy, -DIAS)).toISOString();
+  const negocio = negocioBase('Combustible La Esperanza (ejemplo)', inicio, { banco: 'Banco de ejemplo', tipoCuenta: 'Ahorro', numeroCuenta: '0000-0000-0000', titular: 'Carlos Mejía' });
+  const s = new Simulador(negocio, r);
+  const casa = s.punto('Casa', 'fijo', 50000);
+  const dueno = s.usuario('Carlos Mejía', 'dueno', undefined, '9900-0001');
+  const vendedora = s.usuario('María López', 'vendedor', casa, '9900-0002');
+  const presentaciones = [{ unidad: 'barril' as const, equivale: 208198 }, { unidad: 'galon' as const, equivale: 3785 }];
+  const superG = s.producto(dueno, { nombre: 'Gasolina súper', unidad: 'litro', precio: 3200, umbralBajo: 60000, presentaciones });
+  const regular = s.producto(dueno, { nombre: 'Gasolina regular', unidad: 'litro', precio: 2900, umbralBajo: 60000, presentaciones });
+  const costoBarril = new Map([[superG.id, 572500], [regular.id, 520000]]);
+  const clientes = [s.cliente(dueno, 'Mototaxi Juan Ramírez', '9811-0001'), s.cliente(dueno, 'Mototaxi Pedro Díaz', '9811-0002'),
+    s.cliente(dueno, 'Don Mario Fúnez', '9811-0003'), s.cliente(dueno, 'Taller Hermanos Paz', '9811-0004')];
+
+  for (let i = DIAS; i >= 0; i--) {
+    s.empezarDia(sumarDias(hoy, -i));
+    for (const p of [superG, regular]) {
+      if (s.existencia(casa, p).cantidad < 70000) {
+        const barriles = p === superG ? 2000 : 1000;
+        const variacion = r.entre(-6, 8) * 2500;
+        s.comprar(dueno, casa, p, barriles, 'barril', (barriles / 1000) * (costoBarril.get(p.id)! + variacion), 'Gasolinera El Carmen');
+      }
+    }
+    if (i % 7 === 3) s.gastar(dueno, casa, 'Flete de los barriles', 15000, true);
+    if (i === 18) s.gastar(dueno, casa, 'Embudos y mangueras', 28000, false);
+    const ventas = i === 0 ? r.entre(5, 8) : r.entre(18, 30);
+    for (let v = 0; v < ventas; v++) {
+      const p = r.prob(0.6) ? superG : regular;
+      const forma = formaDePago(r);
+      let cantidad: number, total: number;
+      if (r.prob(0.55)) { total = r.uno([5000, 10000, 10000, 15000, 20000, 30000]); cantidad = cantidadPorMonto(p.precio, total); }
+      else { cantidad = r.uno([1000, 2000, 2000, 3000, 4000, 5000, 3785]); total = totalPorCantidad(p.precio, cantidad); }
+      const venta = s.vender(vendedora, casa, p, cantidad, total, forma, forma === 'credito' ? r.uno(clientes) : undefined);
+      if (i === 9 && v === 4) venta.anulada = anular(s, casa, p, venta, vendedora, 'Se escribió una cantidad equivocada');
+    }
+    if (i % 4 === 1) s.abonar(dueno, casa, r.prob(0.75) ? 'efectivo' : 'transferencia');
+    if (i === 0) break; // el día de hoy queda abierto
+    // Hace 6 días: faltante de dinero y de producto fuera de lo permitido, todavía sin revisar.
+    if (i === 6) s.cerrar(vendedora, dueno, casa, [superG, regular], 18000, 4.2, false);
+    else s.cerrar(vendedora, dueno, casa, [superG, regular], faltaNormal(r), i % 3 === 0 ? r.entre(1, 6) / 10 : undefined, i > 3);
+  }
+  return { negocios: [negocio], ...s.lote, existencias: [...s.existencias.values()] };
+}
+
+function anular(s: Simulador, punto: Punto, producto: Producto, venta: Venta, quien: Usuario, motivo: string) {
+  s.existencia(punto, producto).cantidad += venta.cantidad;
+  return { por: quien.id, cuando: venta.creadoEn, motivo };
+}
+
+function agua(hoy: Dia, r: ReturnType<typeof azar>): Lote {
+  const inicio = fechaDe(sumarDias(hoy, -DIAS)).toISOString();
+  const negocio = negocioBase('Agua Los Pinos (ejemplo)', inicio, { banco: 'Banco de ejemplo', tipoCuenta: 'Cheques', numeroCuenta: '1111-1111-1111', titular: 'Rosa Hernández' });
+  const s = new Simulador(negocio, r);
+  const pipas = [s.punto('Pipa 1', 'movil', 30000), s.punto('Pipa 2', 'movil', 30000)];
+  const duena = s.usuario('Rosa Hernández', 'dueno', undefined, '9700-0001');
+  const choferes = [s.usuario('José Pineda', 'vendedor', pipas[0], '9700-0002'), s.usuario('Marvin Castro', 'vendedor', pipas[1], '9700-0003')];
+  // Una pipa llena (un viaje) equivale a 50 barriles.
+  const aguaP = s.producto(duena, { nombre: 'Agua', unidad: 'barril', precio: 2500, umbralBajo: 10000, presentaciones: [{ unidad: 'viaje', equivale: 50000 }] });
+  const clientes = [s.cliente(duena, 'Pulpería Karla', '9622-0001'), s.cliente(duena, 'Comedor Lupita', '9622-0002'), s.cliente(duena, 'Taller Ramos', '9622-0003')];
+
+  for (let i = DIAS; i >= 0; i--) {
+    const dia = sumarDias(hoy, -i);
+    pipas.forEach((pipa, k) => {
+      s.empezarDia(dia);
+      const chofer = choferes[k];
+      const llenados = i === 0 ? 1 : r.entre(2, 3);
+      for (let l = 0; l < llenados; l++) {
+        s.comprar(duena, pipa, aguaP, 1000, 'viaje', 40000 + r.entre(0, 2) * 2500, 'Pozo San Rafael');
+        // Se vende la pipa: a veces el viaje completo, casi siempre por barriles.
+        if (r.prob(0.25)) {
+          const forma = r.prob(0.6) ? 'efectivo' : r.prob(0.6) ? 'transferencia' : 'credito';
+          s.vender(chofer, pipa, aguaP, 50000, totalPorCantidad(aguaP.precio, 50000), forma, forma === 'credito' ? r.uno(clientes) : undefined);
+          continue;
+        }
+        // Se vende todo; solo en el último llenado del día pueden sobrar uno o dos barriles.
+        const sobra = l === llenados - 1 ? r.entre(0, 2) * 1000 : 0;
+        let quedan = s.existencia(pipa, aguaP).cantidad - (i === 0 ? 30000 : sobra);
+        while (quedan > 0) {
+          const cantidad = Math.min(quedan, r.uno([1000, 2000, 2000, 3000, 4000, 5000, 6000, 8000]));
+          const forma = formaDePago(r);
+          s.vender(chofer, pipa, aguaP, cantidad, totalPorCantidad(aguaP.precio, cantidad), forma, forma === 'credito' ? r.uno(clientes) : undefined);
+          quedan -= cantidad;
+        }
+      }
+      if ((i + k) % 2 === 0) s.gastar(duena, pipa, 'Combustible de la pipa', r.entre(12, 18) * 5000, true);
+      if (i === 12 && k === 0) s.gastar(duena, pipa, 'Mantenimiento: cambio de aceite', 150000, false);
+      if (i % 5 === 2 && k === 1) s.abonar(duena, pipa, r.prob(0.7) ? 'efectivo' : 'transferencia');
+      if (i === 0) return;
+      // Un día sí y otro no, el chofer mide lo que quedó en la pipa.
+      const medir = i % 2 === 0 ? 0 : undefined;
+      s.cerrar(chofer, duena, pipa, [aguaP], i === 11 && k === 1 ? 25000 : faltaNormal(r), medir, i > 2);
+    });
+  }
+  return { negocios: [negocio], ...s.lote, existencias: [...s.existencias.values()] };
+}
+
+/** Dos negocios de demostración con 30 días de movimientos. */
+export function generarEjemplo(ahora = new Date()): Lote[] {
+  const hoy = diaDe(ahora);
+  return [combustible(hoy, azar(20261210)), agua(hoy, azar(20261211))];
+}

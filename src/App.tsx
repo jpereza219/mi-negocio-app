@@ -3,6 +3,7 @@ import { ProveedorDeSesion, useSesion } from './sesion/Sesion';
 import { Cierre } from './ui/pantallas/Cierre';
 import { Cierres, PantallaDeCierre } from './ui/pantallas/Cierres';
 import { Compras, NuevaCompra } from './ui/pantallas/Compras';
+import { ConfigNegocio, ConfigProductos, ConfigPuntos, ConfigTransferencia, ConfigUsuarios, Configuracion } from './ui/pantallas/Configuracion';
 import { ClienteCredito, Credito } from './ui/pantallas/Credito';
 import { Entrada } from './ui/pantallas/Entrada';
 import { Gastos } from './ui/pantallas/Gastos';
@@ -20,6 +21,12 @@ function Rutas() {
       {esDueno ? (
         <>
           <Route path="/ventas-del-dia" element={<VentasDelDia />} />
+          <Route path="/configuracion" element={<Configuracion />} />
+          <Route path="/configuracion/negocio" element={<ConfigNegocio />} />
+          <Route path="/configuracion/puntos" element={<ConfigPuntos />} />
+          <Route path="/configuracion/productos" element={<ConfigProductos />} />
+          <Route path="/configuracion/usuarios" element={<ConfigUsuarios />} />
+          <Route path="/configuracion/transferencia" element={<ConfigTransferencia />} />
           <Route path="/panel" element={<Panel />} />
           <Route path="/mas" element={<Mas />} />
           <Route path="/compras" element={<Compras />} />
