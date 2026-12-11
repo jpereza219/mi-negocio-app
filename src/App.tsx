@@ -3,6 +3,7 @@ import { ProveedorDeSesion, useSesion } from './sesion/Sesion';
 import { Cierre } from './ui/pantallas/Cierre';
 import { Cierres, PantallaDeCierre } from './ui/pantallas/Cierres';
 import { Compras, NuevaCompra } from './ui/pantallas/Compras';
+import { ClienteCredito, Credito } from './ui/pantallas/Credito';
 import { Entrada } from './ui/pantallas/Entrada';
 import { Gastos } from './ui/pantallas/Gastos';
 import { Mas } from './ui/pantallas/Mas';
@@ -22,6 +23,8 @@ function Rutas() {
           <Route path="/compras" element={<Compras />} />
           <Route path="/compras/nueva" element={<NuevaCompra />} />
           <Route path="/gastos" element={<Gastos />} />
+          <Route path="/credito" element={<Credito />} />
+          <Route path="/credito/:id" element={<ClienteCredito />} />
           <Route path="/cierres" element={<Cierres />} />
           <Route path="/cierres/:id" element={<PantallaDeCierre />} />
         </>
