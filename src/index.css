@@ -48,6 +48,23 @@ html.oscuro .border-green-700 { border-color: #4ade80; }
 html.oscuro .border-red-700 { border-color: #f87171; }
 html.oscuro .border-blue-700:not(.bg-blue-700) { border-color: #60a5fa; }
 
+/*
+ * Márgenes seguros: en la app de Android, Capacitor pone --safe-area-inset-* con el alto
+ * de la barra de estado y de los botones del celular; en el navegador se usa env().
+ */
+:root {
+  --seguro-arriba: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --seguro-abajo: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+}
+.seguro-arriba { padding-top: var(--seguro-arriba); }
+.seguro-abajo { padding-bottom: var(--seguro-abajo); }
+.seguro-abajo-dialogo { padding-bottom: calc(1rem + var(--seguro-abajo)); }
+.seguro-arriba-dialogo { padding-top: calc(1rem + var(--seguro-arriba)); }
+.seguro-pie { padding-bottom: calc(1.5rem + var(--seguro-abajo)); }
+.seguro-asistente { padding-bottom: calc(7rem + var(--seguro-abajo)); }
+.seguro-contenido { padding-bottom: calc(6rem + var(--seguro-abajo)); }
+.seguro-aviso { bottom: calc(5rem + var(--seguro-abajo)); }
+
 html { font-size: 17px; -webkit-text-size-adjust: 100%; color-scheme: light; }
 body { margin: 0; background: var(--color-fondo); color: var(--color-slate-900); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overscroll-behavior-y: none; }
 :focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }

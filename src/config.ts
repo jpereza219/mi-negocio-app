@@ -6,3 +6,7 @@ export const ID_APP = 'hn.cajaclara.app';
 
 /** Dirección pública de la versión web. La usan los enlaces de invitación. */
 export const URL_WEB = 'https://jpereza219.github.io/mi-negocio-app/';
+/** APK de pruebas para Android (GitHub Releases). */
+export const URL_APK = 'https://github.com/jpereza219/mi-negocio-app/releases/download/android-pruebas/mi-negocio.apk';
+/** Esquema para abrir la app instalada desde un enlace: cajaclara://unir/... */
+export const ESQUEMA_APP = 'cajaclara';

@@ -13,15 +13,16 @@ import { cant, mensajeDeError, unidadSingular } from '../formato';
 const A = t.asistente;
 type Paso = 'archivo' | 'giro' | 'negocio' | 'puntos' | 'productos' | 'vendedores' | 'resumen';
 const PASOS: Paso[] = ['giro', 'negocio', 'puntos', 'productos', 'vendedores', 'resumen'];
-const ICONOS: Record<Giro, NombreIcono> = { combustible: 'gota', agua: 'gota', gas: 'inventario', tienda: 'tienda' };
+const ICONOS: Record<Giro, NombreIcono> = { combustible: 'gota', agua: 'gota', gas: 'inventario', mototaxi: 'venta', repuestos: 'config', perfumes: 'gota', tienda: 'tienda' };
 
 /** Lo que se escribe en el asistente: los números van como texto hasta el final. */
-interface ProductoForm { nombre: string; unidad: Unidad; precio: string; inventario: string; costo: string; presentaciones: Presentacion[] }
+interface ProductoForm { nombre: string; unidad: Unidad; precio: string; inventario: string; costo: string; presentaciones: Presentacion[]; servicio?: boolean }
 interface Form {
   negocio: string; dueno: string; pin: string;
   puntos: { nombre: string; tipo: 'fijo' | 'movil' }[];
   productos: ProductoForm[];
   vendedores: { nombre: string; pin: string; punto: number }[];
+  variosProductos?: boolean;
 }
 const VACIO: Form = { negocio: '', dueno: '', pin: '', puntos: [], productos: [], vendedores: [] };
 const productoVacio = (unidad: Unidad = 'unidad'): ProductoForm => ({ nombre: '', unidad, precio: '', inventario: '', costo: '', presentaciones: [] });
@@ -30,13 +31,14 @@ const aDatos = (f: Form): DatosIniciales => ({
   ...f,
   productos: f.productos.map((p) => {
     const inventario = leerCantidad(p.inventario) ?? 0;
-    return { nombre: p.nombre, unidad: p.unidad, precio: leerMonto(p.precio) ?? 0, presentaciones: p.presentaciones, inventario, costoInventario: inventario > 0 ? leerMonto(p.costo) ?? 0 : 0 };
+    const sinInventario = p.servicio ? 0 : inventario;
+    return { nombre: p.nombre, unidad: p.unidad, precio: leerMonto(p.precio) ?? 0, presentaciones: p.presentaciones, inventario: sinInventario, costoInventario: sinInventario > 0 ? leerMonto(p.costo) ?? 0 : 0, servicio: p.servicio };
   }),
 });
 const deDatos = (d: DatosIniciales): Form => ({
   ...d,
   productos: d.productos.map((p) => ({
-    nombre: p.nombre, unidad: p.unidad, precio: montoATexto(p.precio), presentaciones: p.presentaciones,
+    nombre: p.nombre, unidad: p.unidad, precio: montoATexto(p.precio), presentaciones: p.presentaciones, servicio: p.servicio,
     inventario: p.inventario ? cantidadATexto(p.inventario) : '', costo: p.costoInventario ? montoATexto(p.costoInventario) : '',
   })),
 });
@@ -85,7 +87,8 @@ export function Asistente({ onListo, onSalir, desdeArchivo }: { onListo: (u: Usu
       setF({
         ...f,
         puntos: [{ nombre: A.giros[g].punto, tipo: base.tipoPunto }],
-        productos: base.productos.map((p, k) => ({ ...productoVacio(p.unidad), nombre: A.giros[g].productos[k] ?? '', presentaciones: p.presentaciones })),
+        variosProductos: base.variosProductos,
+        productos: base.productos.map((p, k) => ({ ...productoVacio(p.unidad), nombre: A.giros[g].productos[k] ?? '', presentaciones: p.presentaciones, servicio: p.servicio })),
       });
       setGiro(g);
     }
@@ -136,7 +139,7 @@ export function Asistente({ onListo, onSalir, desdeArchivo }: { onListo: (u: Usu
           </div>
         </div>
       )}
-      <main key={paso} className="sube flex-1 p-4 flex flex-col gap-3 pb-28">
+      <main key={paso} className="sube flex-1 p-4 flex flex-col gap-3 seguro-asistente">
         {paso === 'archivo' && (
           <>
             <p className="text-lg">{A.archivoAyuda}</p>
@@ -203,9 +206,11 @@ export function Asistente({ onListo, onSalir, desdeArchivo }: { onListo: (u: Usu
                   onCambio={(unidad) => producto(k, { unidad, presentaciones: p.presentaciones.filter((x) => x.unidad !== unidad) })} />
                 <CampoNumerico etiqueta={A.precio(unidadSingular(p.unidad))} decimales={2} valor={p.precio} onCambio={(precio) => producto(k, { precio })}
                   mostrar={(v) => formatearMonto(leerMonto(v) ?? 0)} />
-                <CampoNumerico etiqueta={`${A.inventario} (${t.comun.opcional})`} ayuda={A.inventarioAyuda} decimales={3} valor={p.inventario}
-                  onCambio={(inventario) => producto(k, { inventario })} mostrar={(v) => cant(leerCantidad(v) ?? 0, p.unidad)} />
-                {(leerCantidad(p.inventario) ?? 0) > 0 && (
+                <Opciones etiqueta={t.config.llevaInventario} valor={p.servicio ? 'no' : 'si'} onCambio={(v) => producto(k, { servicio: v === 'no' })}
+                  opciones={[{ valor: 'si', texto: t.config.inventarioSi }, { valor: 'no', texto: t.config.inventarioNo }]} />
+                {!p.servicio && <CampoNumerico etiqueta={`${A.inventario} (${t.comun.opcional})`} ayuda={A.inventarioAyuda} decimales={3} valor={p.inventario}
+                  onCambio={(inventario) => producto(k, { inventario })} mostrar={(v) => cant(leerCantidad(v) ?? 0, p.unidad)} />}
+                {!p.servicio && (leerCantidad(p.inventario) ?? 0) > 0 && (
                   <CampoNumerico etiqueta={A.costoInventario} decimales={2} valor={p.costo} onCambio={(costo) => producto(k, { costo })}
                     mostrar={(v) => formatearMonto(leerMonto(v) ?? 0)} />
                 )}
@@ -269,7 +274,7 @@ export function Asistente({ onListo, onSalir, desdeArchivo }: { onListo: (u: Usu
       </main>
 
       {paso !== 'giro' && paso !== 'archivo' && (
-        <div className="fixed bottom-0 inset-x-0 z-20 bg-superficie border-t border-slate-400 pb-[env(safe-area-inset-bottom)]">
+        <div className="fixed bottom-0 inset-x-0 z-20 bg-superficie border-t border-slate-400 seguro-abajo">
           <div className="max-w-md mx-auto flex gap-2 p-3">
             <Boton variante="secundario" icono="volver" ancho={false} onClick={atras}>{t.comun.atras}</Boton>
             {paso === 'resumen'

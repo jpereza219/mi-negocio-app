@@ -1,12 +1,15 @@
+import { Capacitor } from '@capacitor/core';
 import { useEffect, useState } from 'react';
-import { almacen, useConsulta } from '../../datos';
+import { useNavigate } from 'react-router-dom';
+import { ESQUEMA_APP, ID_APP, URL_APK } from '../../config';
+import { almacen, repo, useConsulta } from '../../datos';
 import { formatearHora } from '../../dominio/periodos';
 import { useSesion } from '../../sesion/Sesion';
 import { hayPuente, invitar, ponerAlDia, unirseConCodigo } from '../../sinc/automatico';
-import { ErrorDeSinc } from '../../sinc/motor';
-import type { Negocio } from '../../dominio/tipos';
+import { codigoDe, ErrorDeSinc, usuarioDe } from '../../sinc/motor';
+import type { Negocio, Usuario } from '../../dominio/tipos';
 import { t } from '../../textos/es';
-import { Aviso, Boton, Campo, Encabezado, Pantalla, Tarjeta } from '../componentes';
+import { Aviso, Boton, Campo, Encabezado, Icono, Pantalla, Tarjeta } from '../componentes';
 import { compartir } from '../exportar';
 
 const C = t.celulares;
@@ -39,22 +42,30 @@ export function EstadoDeConexion() {
   );
 }
 
-/** El dueño conecta otros celulares a su negocio con un enlace de invitación. */
+type Invitacion = { codigo: string; enlace: string; ruta: string; vendedor?: Usuario };
+
+/** El dueño conecta otros celulares: el de cada vendedor o uno suyo. */
 export function Celulares() {
   const { negocio } = useSesion();
+  const navegar = useNavigate();
   const estado = useConsulta(async () => (await almacen.leerSinc(negocio.id)) ?? null, [negocio.id]);
-  const [invitacion, setInvitacion] = useState<{ codigo: string; enlace: string }>();
+  const vendedores = useConsulta(async () => (await repo.listar('usuarios', { negocioId: negocio.id }))
+    .filter((u) => u.activo && u.rol === 'vendedor').sort((a, b) => a.nombre.localeCompare(b.nombre)), [negocio.id]);
+  const [invitacion, setInvitacion] = useState<Invitacion>();
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState('');
   const [aviso, setAviso] = useState('');
 
-  const crearInvitacion = async () => {
-    setOcupado(true); setError(''); setAviso('');
-    try { setInvitacion(await invitar(negocio.id)); } catch (e) { setError(errorDeConexion(e)); } finally { setOcupado(false); }
+  const crearInvitacion = async (vendedor?: Usuario) => {
+    setOcupado(true); setError(''); setAviso(''); setInvitacion(undefined);
+    try { setInvitacion({ ...(await invitar(negocio.id, vendedor?.id)), vendedor }); } catch (e) { setError(errorDeConexion(e)); } finally { setOcupado(false); }
   };
   const enviar = async () => {
     if (!invitacion) return;
-    const r = await compartir(C.mensajeInvitacion(negocio.nombre, invitacion.enlace));
+    const texto = invitacion.vendedor
+      ? C.mensajeVendedor(invitacion.vendedor.nombre, negocio.nombre, invitacion.enlace)
+      : C.mensajeDueno(negocio.nombre, invitacion.enlace);
+    const r = await compartir(texto);
     setAviso(r === 'copiado' ? C.copiado : '');
   };
   const actualizar = async () => { setOcupado(true); await ponerAlDia(); setOcupado(false); };
@@ -69,15 +80,37 @@ export function Celulares() {
       {!hayPuente ? <Aviso tipo="info">{C.noDisponible}</Aviso> : (
         <>
           {estado && <EstadoDeConexion />}
-          <Boton icono="celular" disabled={ocupado} onClick={crearInvitacion}>{ocupado ? C.preparando : estado ? C.invitar : C.activar}</Boton>
+          <Tarjeta className="flex flex-col gap-2">
+            <h2 className="font-bold">{C.paraVendedor}</h2>
+            <p className="text-slate-700">{C.paraVendedorAyuda}</p>
+            {vendedores?.length === 0 && (
+              <>
+                <Aviso tipo="info">{C.sinVendedores}</Aviso>
+                <Boton variante="secundario" icono="usuario" onClick={() => navegar('/configuracion/usuarios')}>{C.crearVendedor}</Boton>
+              </>
+            )}
+            {vendedores?.map((v) => (
+              <Boton key={v.id} icono="celular" disabled={ocupado} onClick={() => crearInvitacion(v)}>{C.invitarA(v.nombre)}</Boton>
+            ))}
+          </Tarjeta>
+          <Tarjeta className="flex flex-col gap-2">
+            <h2 className="font-bold">{C.paraDueno}</h2>
+            <p className="text-slate-700">{C.paraDuenoAyuda}</p>
+            <Boton variante="secundario" icono="celular" disabled={ocupado} onClick={() => crearInvitacion()}>{C.invitarDueno}</Boton>
+          </Tarjeta>
+          {ocupado && <Aviso tipo="info">{C.preparando}</Aviso>}
           {invitacion && (
             <Tarjeta className="flex flex-col gap-2 sube">
-              <h2 className="font-bold">{C.invitacionLista}</h2>
-              <p>{C.invitacionPasos}</p>
+              <h2 className="font-bold">{invitacion.vendedor ? C.invitacionDe(invitacion.vendedor.nombre) : C.invitacionDueno}</h2>
+              <p>{invitacion.vendedor ? C.pasosVendedor : C.pasosDueno}</p>
               <Boton variante="exito" icono="compartir" onClick={enviar}>{C.enviarEnlace}</Boton>
-              <p className="text-sm text-slate-700">{C.codigo}</p>
-              <p className="font-mono text-sm break-all bg-slate-100 rounded-lg p-2 select-all">{invitacion.codigo}</p>
-              <Aviso tipo="alerta">{C.cuidado}</Aviso>
+              {!invitacion.vendedor && (
+                <>
+                  <p className="text-sm text-slate-700">{C.codigo}</p>
+                  <p className="font-mono text-sm break-all bg-slate-100 rounded-lg p-2 select-all">{invitacion.codigo}</p>
+                </>
+              )}
+              <Aviso tipo="alerta">{invitacion.vendedor ? C.cuidadoVendedor : C.cuidado}</Aviso>
             </Tarjeta>
           )}
           {aviso && <Aviso tipo="exito">{aviso}</Aviso>}
@@ -89,8 +122,17 @@ export function Celulares() {
   );
 }
 
+/** Enlace que abre la app instalada en Android (y si no está, la página para descargarla). */
+function enlaceAApp(texto: string): string | null {
+  const codigo = codigoDe(texto);
+  if (!codigo) return null;
+  const usuario = usuarioDe(texto);
+  const ruta = `unir/${codigo}${usuario ? `/v/${usuario}` : ''}`;
+  return `intent://${ruta}#Intent;scheme=${ESQUEMA_APP};package=${ID_APP};S.browser_fallback_url=${encodeURIComponent(URL_APK)};end`;
+}
+
 /** Un celular nuevo se une a un negocio con el enlace o el código que le envió el dueño. */
-export function Unirse({ codigoInicial, onListo, onVolver }: { codigoInicial?: string; onListo: (n: Negocio) => void; onVolver: () => void }) {
+export function Unirse({ codigoInicial, onListo, onVolver }: { codigoInicial?: string; onListo: (r: { negocio: Negocio; usuarioId?: string }) => void; onVolver: () => void }) {
   const [codigo, setCodigo] = useState(codigoInicial ?? '');
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState('');
@@ -98,16 +140,28 @@ export function Unirse({ codigoInicial, onListo, onVolver }: { codigoInicial?: s
     setOcupado(true); setError('');
     try { onListo(await unirseConCodigo(codigo)); } catch (e) { setError(errorDeConexion(e)); setOcupado(false); }
   };
+  // En el navegador de un Android, lo mejor es abrir la app instalada.
+  const app = !Capacitor.isNativePlatform() && /android/i.test(navigator.userAgent) ? enlaceAApp(codigo) : null;
   return (
     <div className="min-h-dvh max-w-md mx-auto flex flex-col">
       <Encabezado titulo={C.unirseTitulo} volver={onVolver} />
-      <main className="p-4 flex flex-col gap-3">
-        <p className="text-lg">{C.unirseAyuda}</p>
+      <main className="p-4 seguro-pie flex flex-col gap-3">
+        {app && (
+          <Tarjeta className="flex flex-col gap-2">
+            <h2 className="font-bold">{C.abrirEnAppTitulo}</h2>
+            <p>{C.abrirEnAppAyuda}</p>
+            <a href={app} className="relieve [--relieve:#14532d] min-h-12 px-4 py-2 rounded-xl font-semibold bg-green-700 text-white flex items-center justify-center gap-2">
+              <Icono nombre="celular" />{C.abrirEnApp}
+            </a>
+            <a href={URL_APK} className="text-enlace underline font-semibold min-h-12 flex items-center justify-center">{C.descargarApp}</a>
+          </Tarjeta>
+        )}
+        <p className="text-lg">{app ? C.unirseAquiAyuda : C.unirseAyuda}</p>
         {!hayPuente ? <Aviso tipo="info">{C.noDisponible}</Aviso> : (
           <>
-            <Campo etiqueta={C.codigoCampo} valor={codigo} onCambio={setCodigo} maximo={600} />
+            <Campo etiqueta={C.codigoCampo} valor={codigo} onCambio={setCodigo} maximo={800} />
             {error && <Aviso tipo="error">{error}</Aviso>}
-            <Boton icono="ok" disabled={ocupado || !codigo.trim()} onClick={conectar}>{ocupado ? C.conectando : C.conectar}</Boton>
+            <Boton icono="ok" variante={app ? 'secundario' : 'primario'} disabled={ocupado || !codigo.trim()} onClick={conectar}>{ocupado ? C.conectando : app ? C.conectarAqui : C.conectar}</Boton>
           </>
         )}
         <Tarjeta><h2 className="font-bold mb-1">{C.privacidadTitulo}</h2><p>{C.privacidad[1]}</p></Tarjeta>

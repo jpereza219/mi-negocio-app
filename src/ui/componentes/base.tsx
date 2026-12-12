@@ -89,7 +89,11 @@ interface PropsCampo {
 
 export function Campo({ etiqueta, valor, onCambio, ayuda, opcional, tipo = 'text', maximo, sugerencias, onSugerencia }: PropsCampo) {
   const id = useId();
-  const visibles = sugerencias ? filtrarSugerencias(sugerencias, valor) : [];
+  // Pocas sugerencias a la vista; el resto, con "Ver más" o escribiendo para filtrar.
+  const [todas, setTodas] = useState(false);
+  const posibles = sugerencias ? filtrarSugerencias(sugerencias, valor, 30) : [];
+  const limite = todas ? 30 : valor.trim() ? 6 : 4;
+  const visibles = posibles.slice(0, limite);
   return (
     <div>
       <label htmlFor={id} className="block font-semibold mb-1">
@@ -105,6 +109,10 @@ export function Campo({ etiqueta, valor, onCambio, ayuda, opcional, tipo = 'text
             <button key={s} type="button" onClick={() => (onSugerencia ?? onCambio)(s)}
               className="relieve min-h-11 px-3 rounded-full border-2 border-slate-400 bg-superficie font-semibold text-left break-words">{s}</button>
           ))}
+          {posibles.length > visibles.length && (
+            <button type="button" onClick={() => setTodas(true)}
+              className="min-h-11 px-3 rounded-full text-enlace underline font-semibold">{t.comun.verMas(posibles.length - visibles.length)}</button>
+          )}
         </div>
       )}
     </div>
@@ -136,7 +144,7 @@ export function AvisoFlotante({ texto, onCerrar }: { texto: string; onCerrar: ()
   }, [texto]);
   if (!texto) return null;
   return (
-    <div role="status" className="sube fixed inset-x-0 bottom-20 z-30 px-3 pointer-events-none">
+    <div role="status" className="sube fixed inset-x-0 seguro-aviso z-30 px-3 pointer-events-none">
       <div className="max-w-md mx-auto flex items-center gap-2 rounded-2xl bg-green-700 text-white font-semibold p-3 shadow-lg">
         <Icono nombre="ok" className="size-7" /><span className="min-w-0 flex-1">{texto}</span>
       </div>

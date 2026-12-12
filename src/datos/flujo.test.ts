@@ -6,7 +6,7 @@ import { ErrorDeNegocio } from './errores';
 import type { Repositorio } from './repositorio';
 import {
   aceptarDiferenciaDeInventario, ajustarVentaCerrada, anularVenta, cerrarDia, crearNegocio, guardarProducto,
-  guardarUsuario, marcarRevisado, nuevoId, registrarAbono, registrarCompra, registrarGasto, registrarVenta,
+  guardarUsuario, marcarRevisado, nuevoId, registrarAbono, registrarCompra, registrarGasto, registrarVenta, registrarVentas,
 } from './operaciones';
 import { cantidadPorMonto, totalPorCantidad } from '../dominio/precio';
 import { resumenPeriodo } from '../dominio/ganancia';
@@ -34,6 +34,7 @@ const falla = async (p: Promise<unknown>, clave: string) => {
   await expect(p).rejects.toBeInstanceOf(ErrorDeNegocio);
   await expect(p).rejects.toMatchObject({ clave });
 };
+const surtir = () => registrarCompra(repo, dueno, { puntoId: punto.id, productoId: gasolina.id, cantidad: 100000, costoTotal: 250000, ahora });
 const vender = (litros: number, formaPago: FormaPago = 'efectivo', extra: object = {}) =>
   registrarVenta(repo, vendedor, {
     puntoId: punto.id, productoId: gasolina.id, cantidad: litros * 1000, total: totalPorCantidad(3000, litros * 1000), formaPago, ahora, ...extra,
@@ -132,13 +133,44 @@ describe('reglas', () => {
     expect((await repo.obtener('ventas', v1.id))!.costo).toBe(250000);
   });
 
-  it('inventario insuficiente: avisa o bloquea según la configuración', async () => {
+  it('nunca vende más de lo que hay en inventario, ni siquiera el dueño ni con el negocio en "avisar"', async () => {
+    await repo.guardar({ negocios: [{ ...negocio, inventarioInsuficiente: 'avisar' }] });
     await registrarCompra(repo, dueno, { puntoId: punto.id, productoId: gasolina.id, cantidad: 5000, costoTotal: 12500, ahora });
-    await vender(6); // "avisar": la venta pasa y el inventario queda negativo
-    expect((await existencia()).cantidad).toBe(-1000);
-    await repo.guardar({ negocios: [{ ...negocio, inventarioInsuficiente: 'bloquear' }] });
-    await falla(vender(1), 'inventarioInsuficiente');
-    // Compra con inventario negativo: el costo nuevo es el de la compra.
+    await falla(vender(6), 'inventarioInsuficiente');
+    await falla(registrarVenta(repo, dueno, { puntoId: punto.id, productoId: gasolina.id, cantidad: 6000, total: 18000, formaPago: 'efectivo', ahora }), 'inventarioInsuficiente');
+    await vender(5);
+    expect((await existencia()).cantidad).toBe(0);
+    await falla(vender(0.001), 'inventarioInsuficiente');
+  });
+
+  it('venta de varios productos: suma lo pedido de cada producto y comparte el número de venta', async () => {
+    const viaje: Producto = { ...gasolina, id: nuevoId(), nombre: 'Viaje', unidad: 'viaje', precio: 2500, servicio: true };
+    await guardarProducto(repo, dueno, viaje, ahora);
+    await registrarCompra(repo, dueno, { puntoId: punto.id, productoId: gasolina.id, cantidad: 10000, costoTotal: 25000, ahora });
+    // 6 + 6 litros del mismo producto en dos líneas: no alcanza aunque cada línea sola sí.
+    const linea = { productoId: gasolina.id, cantidad: 6000, total: 18000 };
+    await falla(registrarVentas(repo, vendedor, { puntoId: punto.id, formaPago: 'efectivo', ahora, lineas: [linea, linea] }), 'inventarioInsuficiente');
+    // El servicio no lleva inventario.
+    const ventas = await registrarVentas(repo, vendedor, {
+      puntoId: punto.id, formaPago: 'efectivo', ahora, lineas: [linea, { productoId: viaje.id, cantidad: 3000, total: 7500 }],
+    });
+    expect(ventas).toHaveLength(2);
+    expect(ventas[0].ticketId).toBeDefined();
+    expect(ventas[1].ticketId).toBe(ventas[0].ticketId);
+    expect((await existencia()).cantidad).toBe(4000);
+    expect(await repo.obtener('existencias', idExistencia(punto.id, viaje.id))).toBeUndefined();
+    expect(resumenPeriodo(ventas, []).totalVendido).toBe(25500);
+  });
+
+  it('solo el dueño vende a otro precio, y queda el precio de lista', async () => {
+    await registrarCompra(repo, dueno, { puntoId: punto.id, productoId: gasolina.id, cantidad: 10000, costoTotal: 25000, ahora });
+    await falla(registrarVenta(repo, vendedor, { puntoId: punto.id, productoId: gasolina.id, cantidad: 1000, total: 2800, precio: 2800, formaPago: 'efectivo', ahora }), 'soloDueno');
+    const v = await registrarVenta(repo, dueno, { puntoId: punto.id, productoId: gasolina.id, cantidad: 2000, total: 5600, precio: 2800, formaPago: 'efectivo', ahora });
+    expect(v).toMatchObject({ precio: 2800, precioLista: 3000, total: 5600 });
+  });
+
+  it('compra con inventario negativo (datos antiguos): el costo nuevo es el de la compra', async () => {
+    await repo.guardar({ existencias: [{ id: idExistencia(punto.id, gasolina.id), negocioId: negocio.id, puntoId: punto.id, productoId: gasolina.id, cantidad: -1000, costo: 250000 }] });
     const c = await registrarCompra(repo, dueno, { puntoId: punto.id, productoId: gasolina.id, cantidad: 10000, costoTotal: 28000, ahora });
     expect(c.costoDespues).toBe(280000);
     expect((await existencia()).cantidad).toBe(9000);
@@ -152,6 +184,7 @@ describe('reglas', () => {
   });
 
   it('valida crédito sin cliente, anulación sin motivo y abono mayor que el saldo', async () => {
+    await surtir();
     await falla(vender(1, 'credito'), 'clienteObligatorio');
     const v = await vender(2, 'credito', { clienteNuevo: { nombre: 'Rosa' } });
     await falla(anularVenta(repo, vendedor, v.id, '  ', ahora), 'motivoObligatorio');
@@ -174,6 +207,7 @@ describe('reglas', () => {
   });
 
   it('filtra por punto y por rango de días', async () => {
+    await surtir();
     await vender(1, 'efectivo', { ahora: new Date(2026, 11, 8, 10) });
     await vender(1, 'efectivo', { ahora: new Date(2026, 11, 9, 10) });
     await vender(1);

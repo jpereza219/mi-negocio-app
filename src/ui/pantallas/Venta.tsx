@@ -1,16 +1,16 @@
 import { useState } from 'react';
-import { cierreDe, registrarVenta, repo, useConsulta } from '../../datos';
+import { cierreDe, registrarVentas, repo, useConsulta } from '../../datos';
 import { aUnidadBase, cantidadATexto, formatearNumero, leerCantidad, precioDePresentacion } from '../../dominio/cantidades';
 import { formatearMonto, leerMonto } from '../../dominio/dinero';
 import { masRepetidos } from '../../dominio/sugerencias';
 import { haySuficiente } from '../../dominio/inventario';
 import { hoy, sumarDias } from '../../dominio/periodos';
 import { cantidadPorMonto, totalPorCantidad } from '../../dominio/precio';
-import { FORMAS_PAGO, idExistencia, type Cliente, type FormaPago, type Negocio, type Unidad } from '../../dominio/tipos';
+import { FORMAS_PAGO, idExistencia, type Centavos, type Cliente, type FormaPago, type Milesimas, type Negocio, type Producto, type Unidad } from '../../dominio/tipos';
 import { useSesion } from '../../sesion/Sesion';
 import { t } from '../../textos/es';
 import {
-  Aviso, AvisoFlotante, Boton, Campo, CampoFoto, Confirmacion, Dialogo, Fila, ImagenAdjunta, Opciones, Pantalla, Teclado, ValoresRapidos, type NombreIcono,
+  Aviso, AvisoFlotante, Boton, Campo, CampoFoto, Confirmacion, Dialogo, Fila, Icono, ImagenAdjunta, Opciones, Pantalla, Tarjeta, Teclado, ValoresRapidos, type NombreIcono,
 } from '../componentes';
 import { SelectorDePunto } from '../componentes/SelectorDePunto';
 import { cant, mensajeDeError, unidadPlural, unidadSingular } from '../formato';
@@ -22,9 +22,17 @@ const ICONOS_PAGO: Record<FormaPago, NombreIcono> = {
 const CON_REFERENCIA: FormaPago[] = ['transferencia', 'tarjeta', 'sinContacto'];
 type ClienteElegido = { id?: string; nombre: string; telefono?: string } | undefined;
 
+/** Unidades que se venden enteras: no tiene sentido vender "L 50 de viaje". */
+const SIN_MONTO: Unidad[] = ['unidad', 'frasco', 'servicio', 'cilindro', 'viaje'];
+
+/** Un producto ya agregado a la lista de la venta. */
+interface Linea { clave: string; producto: Producto; unidad: Unidad; escrito: Milesimas; cantidad: Milesimas; total: Centavos; precioBase?: Centavos }
+
+const normal = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
 /** Pantalla principal del vendedor. Caso común: escribir, "Registrar venta" y "Confirmar". */
 export function Venta() {
-  const { negocio, usuario, punto } = useSesion();
+  const { negocio, usuario, punto, esDueno } = useSesion();
   const dia = hoy();
   const datos = useConsulta(async () => {
     if (!punto) return null;
@@ -34,9 +42,14 @@ export function Venta() {
       cierreDe(repo, negocio.id, punto.id, dia),
       repo.listar('ventas', { ...filtro, puntoId: punto.id, desde: sumarDias(dia, -30), hasta: dia }),
     ]);
+    const vigentes = recientes.filter((v) => !v.anulada);
+    // Primero lo que más se vende en este punto: queda elegido al abrir la pantalla.
+    const veces = new Map<string, number>();
+    for (const v of vigentes) veces.set(v.productoId, (veces.get(v.productoId) ?? 0) + 1);
     return {
-      recientes: recientes.filter((v) => !v.anulada),
-      productos: productos.filter((p) => p.activo).sort((a, b) => a.nombre.localeCompare(b.nombre)),
+      recientes: vigentes,
+      productos: productos.filter((p) => p.activo)
+        .sort((a, b) => (veces.get(b.id) ?? 0) - (veces.get(a.id) ?? 0) || a.nombre.localeCompare(b.nombre)),
       existencias, clientes: clientes.sort((a, b) => a.nombre.localeCompare(b.nombre)), cerrado: !!cierre,
     };
   }, [negocio.id, punto?.id, dia]);
@@ -45,11 +58,15 @@ export function Venta() {
   const [unidad, setUnidad] = useState<Unidad>();
   const [modo, setModo] = useState<'cantidad' | 'monto'>('cantidad');
   const [texto, setTexto] = useState('');
+  const [precioEspecial, setPrecioEspecial] = useState<Centavos>();
+  const [lineas, setLineas] = useState<Linea[]>([]);
+  const [buscar, setBuscar] = useState('');
   const [formaPago, setFormaPago] = useState<FormaPago>('efectivo');
   const [referencia, setReferencia] = useState('');
   const [captura, setCaptura] = useState<Blob>();
   const [cliente, setCliente] = useState<ClienteElegido>();
-  const [dialogo, setDialogo] = useState<'pago' | 'cliente' | 'datos' | 'confirmar'>();
+  const [dialogo, setDialogo] = useState<'pago' | 'cliente' | 'datos' | 'confirmar' | 'precio'>();
+  const [aConfirmar, setAConfirmar] = useState<Linea[]>([]);
   const [error, setError] = useState('');
   const [exito, setExito] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -59,88 +76,186 @@ export function Venta() {
   const producto = datos.productos.find((p) => p.id === productoId) ?? datos.productos[0];
   if (!producto) return <Pantalla titulo={t.venta.titulo}><Aviso tipo="info">{t.venta.sinProductos}</Aviso></Pantalla>;
 
+  const variosProductos = !!negocio.variosProductos;
   const presentacion = producto.presentaciones.find((p) => p.unidad === unidad);
   const unidadVenta = presentacion?.unidad ?? producto.unidad;
-  const precioMostrado = precioDePresentacion(producto, presentacion);
-  const inventario = datos.existencias.find((e) => e.id === idExistencia(punto.id, producto.id))?.cantidad ?? 0;
+  const conMonto = !SIN_MONTO.includes(unidadVenta);
+  const modoReal = conMonto ? modo : 'cantidad';
+  const precioLista = precioDePresentacion(producto, presentacion);
+  const precioUnidad = precioEspecial ?? precioLista;
+  const existencia = datos.existencias.find((e) => e.id === idExistencia(punto.id, producto.id))?.cantidad ?? 0;
+  const enLista = lineas.filter((l) => l.producto.id === producto.id).reduce((s, l) => s + l.cantidad, 0);
+  const disponible = existencia - enLista;
+  const enUnidad = (base: Milesimas) => (presentacion ? Math.round((base * 1000) / presentacion.equivale) : base);
 
-  // Lo escrito es la cantidad o el monto; la app calcula lo otro con el precio vigente.
-  const escrito = modo === 'cantidad' ? leerCantidad(texto) : leerMonto(texto);
-  const cantidad = escrito === null ? 0 : modo === 'cantidad' ? aUnidadBase(escrito, presentacion) : cantidadPorMonto(producto.precio, escrito);
-  const total = escrito === null ? 0 : modo === 'cantidad' ? totalPorCantidad(producto.precio, cantidad) : escrito;
-  const suficiente = haySuficiente(inventario, cantidad);
+  // Lo escrito es la cantidad o el monto; la app calcula lo otro con el precio.
+  const escrito = modoReal === 'cantidad' ? leerCantidad(texto) : leerMonto(texto);
+  const cantidadEnUnidad = escrito === null ? 0 : modoReal === 'cantidad' ? escrito : cantidadPorMonto(precioUnidad, escrito);
+  const cantidad = aUnidadBase(cantidadEnUnidad, presentacion);
+  const total = escrito === null ? 0 : modoReal === 'cantidad' ? totalPorCantidad(precioUnidad, escrito) : escrito;
+  const alcanza = producto.servicio || haySuficiente(disponible, cantidad);
+  const totalLista = lineas.reduce((s, l) => s + l.total, 0);
 
   // Botones rápidos: los valores que más se repiten en las ventas recientes de este producto.
   const delProducto = datos.recientes.filter((v) => v.productoId === producto.id);
   const medios = (n: number) => n % 500 === 0;
-  const rapidos = modo === 'monto'
-    ? masRepetidos(delProducto.map((v) => v.total), [5000, 10000, 20000, 50000], 4, medios)
+  const montosBase = precioUnidad >= 10000 ? [1, 2, 3, 5].map((x) => x * precioUnidad) : [5000, 10000, 20000, 50000];
+  const cantidadesBase = presentacion || producto.unidad !== 'litro' ? [1000, 2000, 3000, 5000] : [1000, 5000, 10000, 20000];
+  const rapidos = modoReal === 'monto'
+    ? masRepetidos(delProducto.map((v) => v.total), montosBase, 4, medios)
         .map((n) => ({ clave: String(n / 100), texto: `L ${formatearNumero(n * 10)}` }))
-    : masRepetidos(
-        delProducto.map((v) => (presentacion ? Math.round((v.cantidad * 1000) / presentacion.equivale) : v.cantidad)),
-        presentacion ? [1000, 2000, 3000, 5000] : [1000, 5000, 10000, 20000], 4, medios,
-      ).map((n) => ({ clave: cantidadATexto(n), texto: formatearNumero(n) }));
+    : masRepetidos(delProducto.map((v) => enUnidad(v.cantidad)), cantidadesBase, 4, medios)
+        .map((n) => ({ clave: cantidadATexto(n), texto: formatearNumero(n) }));
+
+  // Con muchos productos (repuestos, perfumes) se busca por nombre o código.
+  const muchos = datos.productos.length > 6;
+  const b = normal(buscar.trim());
+  const encontrados = muchos
+    ? datos.productos
+        .filter((p) => !b || normal(p.nombre).includes(b) || (p.codigo && normal(p.codigo).includes(b)))
+        .slice(0, 6)
+    : [];
 
   const limpiar = () => { setError(''); setExito(''); };
+  const elegirProducto = (id: string) => { setProductoId(id); setUnidad(undefined); setTexto(''); setPrecioEspecial(undefined); setBuscar(''); limpiar(); };
+  const hay = cant(Math.max(0, disponible), producto.unidad);
+
+  /** La línea de lo que está escrito ahora, o un error. */
+  const lineaActual = (): Linea | string => {
+    if (cantidad <= 0 || total <= 0) return modoReal === 'cantidad' ? t.errores.cantidadInvalida : t.errores.montoInvalido;
+    if (!alcanza) return t.venta.noAlcanza(hay);
+    return {
+      clave: crypto.randomUUID(), producto, unidad: unidadVenta, escrito: cantidadEnUnidad, cantidad, total,
+      precioBase: precioEspecial === undefined ? undefined : presentacion ? Math.round((precioEspecial * 1000) / presentacion.equivale) : precioEspecial,
+    };
+  };
+  const reiniciarEntrada = () => { setTexto(''); setPrecioEspecial(undefined); };
+  const agregar = () => {
+    limpiar();
+    const l = lineaActual();
+    if (typeof l === 'string') return setError(l);
+    setLineas((xs) => [...xs, l]);
+    reiniciarEntrada();
+  };
   const pedirConfirmacion = () => {
     limpiar();
-    if (cantidad <= 0 || total <= 0) return setError(modo === 'cantidad' ? t.errores.cantidadInvalida : t.errores.montoInvalido);
+    let todas = lineas;
+    if (texto !== '' || !lineas.length) {
+      const l = lineaActual();
+      if (typeof l === 'string') return setError(l);
+      todas = [...lineas, l];
+    }
     if (formaPago === 'credito' && !cliente) return setError(t.errores.clienteObligatorio);
-    if (!suficiente && negocio.inventarioInsuficiente === 'bloquear') return setError(t.errores.inventarioInsuficiente);
+    setAConfirmar(todas);
     setDialogo('confirmar');
   };
+  const totalAConfirmar = aConfirmar.reduce((s, l) => s + l.total, 0);
   const confirmar = async () => {
     setOcupado(true);
     try {
-      await registrarVenta(repo, usuario, {
-        puntoId: punto.id, productoId: producto.id, cantidad, total, formaPago,
+      await registrarVentas(repo, usuario, {
+        puntoId: punto.id,
+        lineas: aConfirmar.map((l) => ({ productoId: l.producto.id, cantidad: l.cantidad, total: l.total, precio: l.precioBase })),
+        formaPago,
         referencia: CON_REFERENCIA.includes(formaPago) ? referencia : undefined,
         captura: CON_REFERENCIA.includes(formaPago) ? captura : undefined,
         clienteId: cliente?.id, clienteNuevo: cliente && !cliente.id ? { nombre: cliente.nombre, telefono: cliente.telefono } : undefined,
       });
-      setExito(t.venta.registrada(formatearMonto(total)));
-      setTexto(''); setFormaPago('efectivo'); setReferencia(''); setCaptura(undefined); setCliente(undefined);
+      setExito(t.venta.registrada(formatearMonto(totalAConfirmar)));
+      reiniciarEntrada(); setLineas([]); setFormaPago('efectivo'); setReferencia(''); setCaptura(undefined); setCliente(undefined);
       setDialogo(undefined); setError('');
     } catch (e) { setError(mensajeDeError(e)); } finally { setOcupado(false); }
   };
 
   const conReferencia = CON_REFERENCIA.includes(formaPago);
+  const totalBoton = totalLista + (texto !== '' ? total : 0);
   return (
     <Pantalla titulo={t.venta.titulo}>
       <SelectorDePunto />
       {datos.cerrado && <Aviso tipo="info">{t.venta.diaCerrado}</Aviso>}
-      {datos.productos.length > 1 && (
-        <Opciones etiqueta={t.comun.producto} valor={producto.id} columnas={datos.productos.length > 2 ? 1 : 2}
-          onCambio={(id) => { setProductoId(id); setUnidad(undefined); setTexto(''); limpiar(); }}
+
+      {muchos ? (
+        <div className="flex flex-col gap-2">
+          <Campo etiqueta={t.venta.buscarProducto} valor={buscar} onCambio={setBuscar} maximo={40} />
+          {encontrados.length === 0 && <p className="text-slate-700">{t.venta.sinResultados}</p>}
+          <div className="grid grid-cols-2 gap-2" role="group" aria-label={t.comun.producto}>
+            {encontrados.map((p) => (
+              <button key={p.id} type="button" aria-pressed={p.id === producto.id} onClick={() => elegirProducto(p.id)}
+                className={`min-h-12 px-2 py-1.5 rounded-xl border-2 font-semibold leading-tight text-center break-words
+                  ${p.id === producto.id ? 'bg-blue-700 border-blue-700 text-white' : 'relieve bg-superficie border-slate-400'}`}>
+                {p.nombre}{p.codigo && <span className="block text-xs font-normal opacity-80">{p.codigo}</span>}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : datos.productos.length > 1 && (
+        <Opciones etiqueta={t.comun.producto} valor={producto.id} columnas={2} onCambio={elegirProducto}
           opciones={datos.productos.map((p) => ({ valor: p.id, texto: p.nombre }))} />
       )}
       {producto.presentaciones.length > 0 && (
-        <Opciones etiqueta={t.venta.unidadDeVenta} valor={unidadVenta} onCambio={(u) => { setUnidad(u); setTexto(''); }}
+        <Opciones etiqueta={t.venta.unidadDeVenta} valor={unidadVenta} onCambio={(u) => { setUnidad(u); setTexto(''); setPrecioEspecial(undefined); }}
           opciones={[producto.unidad, ...producto.presentaciones.map((p) => p.unidad)].map((u) => ({ valor: u, texto: unidadSingular(u) }))} />
       )}
-      <Opciones oculta etiqueta={t.venta.titulo} valor={modo} onCambio={(m) => { setModo(m); setTexto(''); limpiar(); }}
-        opciones={[{ valor: 'cantidad', texto: t.venta.porCantidad }, { valor: 'monto', texto: t.venta.porMonto }]} />
+      {conMonto && (
+        <Opciones oculta etiqueta={t.venta.titulo} valor={modoReal} onCambio={(m) => { setModo(m); setTexto(''); limpiar(); }}
+          opciones={[{ valor: 'cantidad', texto: t.venta.porCantidad }, { valor: 'monto', texto: t.venta.porMonto }]} />
+      )}
 
       <div aria-live="polite" className="bg-superficie rounded-2xl border-2 border-blue-700 px-4 py-2 text-right">
         <p className="text-sm text-slate-700 text-left">
-          {producto.nombre} · {t.venta.precioPor(formatearMonto(precioMostrado), unidadSingular(unidadVenta))}
+          {producto.nombre} · {t.venta.precioPor(formatearMonto(precioUnidad), unidadSingular(unidadVenta))}
+          {precioEspecial !== undefined && <span className="font-semibold"> · {t.venta.precioDeLista(formatearMonto(precioLista))}</span>}
         </p>
+        {presentacion && <p className="text-sm text-slate-700 text-left">{t.venta.equivale(unidadSingular(presentacion.unidad), cant(presentacion.equivale, producto.unidad))}</p>}
         <p className="text-3xl font-bold tabular-nums break-words">
           {texto === ''
-            ? <span className="text-slate-500 text-xl font-semibold">{modo === 'cantidad' ? t.venta.escribaCantidad : t.venta.escribaMonto}</span>
-            : modo === 'cantidad' ? cant(escrito ?? 0, unidadVenta) : formatearMonto(escrito ?? 0)}
+            ? <span className="text-slate-500 text-xl font-semibold">{modoReal === 'cantidad' ? t.venta.escribaCantidad : t.venta.escribaMonto}</span>
+            : modoReal === 'cantidad' ? cant(escrito ?? 0, unidadVenta) : formatearMonto(escrito ?? 0)}
         </p>
         <p className="text-lg font-semibold text-green-800 tabular-nums">
-          {modo === 'cantidad' ? `${t.comun.total}: ${formatearMonto(total)}` : `${t.comun.cantidad}: ${cant(cantidad, producto.unidad)}`}
+          {modoReal === 'cantidad'
+            ? `${t.comun.total}: ${formatearMonto(total)}`
+            : `${t.comun.cantidad}: ${cant(cantidadEnUnidad, unidadVenta)}${presentacion ? ` (${cant(cantidad, producto.unidad)})` : ''}`}
         </p>
-        <p className={`text-sm text-left ${suficiente ? 'text-slate-700' : 'text-red-800 font-semibold'}`}>
-          {t.venta.enInventario(cant(inventario, producto.unidad))}
-        </p>
+        {!producto.servicio && (
+          <p className={`text-sm text-left ${alcanza && disponible > 0 ? 'text-slate-700' : 'text-red-800 font-semibold'}`}>
+            {t.venta.enInventario(presentacion ? `${hay} (${cant(Math.max(0, enUnidad(disponible)), unidadVenta)})` : hay)}
+          </p>
+        )}
+        {esDueno && (
+          <div className="text-left">
+            <Boton variante="plano" ancho={false} className="px-0" onClick={() => setDialogo('precio')}>{t.venta.cambiarPrecio}</Boton>
+          </div>
+        )}
       </div>
 
-      <ValoresRapidos etiqueta={modo === 'cantidad' ? t.venta.cantidadesRapidas(unidadPlural(unidadVenta)) : t.venta.montosRapidos}
+      <ValoresRapidos etiqueta={modoReal === 'cantidad' ? t.venta.cantidadesRapidas(unidadPlural(unidadVenta)) : t.venta.montosRapidos}
         valores={rapidos} onElegir={(v) => { setTexto(v); limpiar(); }} />
-      <Teclado valor={texto} onCambio={(v) => { setTexto(v); limpiar(); }} decimales={modo === 'cantidad' ? 3 : 2} />
+      <Teclado valor={texto} onCambio={(v) => { setTexto(v); limpiar(); }} decimales={modoReal === 'cantidad' ? 3 : 2} />
+      {error && <Aviso tipo="error">{error}</Aviso>}
+
+      {variosProductos && (
+        <Boton variante="secundario" icono="agregar" disabled={datos.cerrado || texto === ''} onClick={agregar}>{t.venta.agregarALista}</Boton>
+      )}
+      {lineas.length > 0 && (
+        <Tarjeta className="flex flex-col gap-1 sube">
+          <h2 className="font-bold">{t.venta.lista(lineas.length)}</h2>
+          {lineas.map((l) => (
+            <div key={l.clave} className="flex items-center gap-2 border-t border-slate-200 pt-1">
+              <p className="flex-1 min-w-0 break-words">
+                <span className="font-semibold">{l.producto.nombre}</span>
+                <span className="block text-sm text-slate-700">{cant(l.escrito, l.unidad)}{l.precioBase !== undefined ? ` · ${t.venta.precioEspecial}` : ''}</span>
+              </p>
+              <span className="font-semibold tabular-nums whitespace-nowrap">{formatearMonto(l.total)}</span>
+              <button type="button" aria-label={t.venta.quitar(l.producto.nombre)} onClick={() => setLineas((xs) => xs.filter((x) => x.clave !== l.clave))}
+                className="relieve size-12 shrink-0 rounded-xl border-2 border-slate-400 bg-superficie flex items-center justify-center">
+                <Icono nombre="quitar" />
+              </button>
+            </div>
+          ))}
+          <Fila fuerte etiqueta={t.comun.total} valor={formatearMonto(totalLista)} tono="verde" />
+        </Tarjeta>
+      )}
 
       <Boton variante="secundario" icono={ICONOS_PAGO[formaPago]} onClick={() => setDialogo('pago')}>
         {t.venta.formaDePago}: {t.formasPago[formaPago]}
@@ -160,9 +275,10 @@ export function Venta() {
         </Boton>
       )}
 
-      {error && <Aviso tipo="error">{error}</Aviso>}
       <AvisoFlotante texto={exito} onCerrar={() => setExito('')} />
-      <Boton icono="ok" disabled={datos.cerrado} onClick={pedirConfirmacion}>{t.venta.registrar}</Boton>
+      <Boton icono="ok" disabled={datos.cerrado} onClick={pedirConfirmacion}>
+        {totalBoton > 0 ? `${t.venta.registrar} · ${formatearMonto(totalBoton)}` : t.venta.registrar}
+      </Boton>
 
       {dialogo === 'pago' && (
         <Dialogo titulo={t.venta.elegirFormaDePago} onCerrar={() => setDialogo(undefined)}>
@@ -179,19 +295,45 @@ export function Venta() {
         <ElegirCliente clientes={datos.clientes} obligatorio={formaPago === 'credito'}
           onElegir={(c) => { setCliente(c); limpiar(); setDialogo(undefined); }} onCerrar={() => setDialogo(undefined)} />
       )}
-      {dialogo === 'datos' && <DatosDePago negocio={negocio} total={total} onCerrar={() => setDialogo(undefined)} />}
+      {dialogo === 'datos' && <DatosDePago negocio={negocio} total={totalBoton} onCerrar={() => setDialogo(undefined)} />}
+      {dialogo === 'precio' && (
+        <CambiarPrecio unidad={unidadVenta} lista={precioLista} actual={precioEspecial}
+          onListo={(p) => { setPrecioEspecial(p === precioLista ? undefined : p); setDialogo(undefined); limpiar(); }} onCerrar={() => setDialogo(undefined)} />
+      )}
       {dialogo === 'confirmar' && (
         <Confirmacion titulo={t.venta.resumen} onConfirmar={confirmar} onCancelar={() => setDialogo(undefined)} error={error} ocupado={ocupado}>
-          <Fila etiqueta={t.comun.producto} valor={producto.nombre} />
-          <Fila etiqueta={t.comun.cantidad} valor={cant(cantidad, producto.unidad)} />
+          {aConfirmar.map((l) => (
+            <Fila key={l.clave} etiqueta={<>{l.producto.nombre}<span className="block text-sm font-normal text-slate-700">{cant(l.escrito, l.unidad)}{l.precioBase !== undefined ? ` · ${t.venta.precioEspecial}` : ''}</span></>}
+              valor={formatearMonto(l.total)} />
+          ))}
           <Fila etiqueta={t.venta.formaDePago} valor={t.formasPago[formaPago]} />
           {conReferencia && referencia.trim() && <Fila etiqueta={t.venta.referencia} valor={referencia.trim()} />}
           {cliente && <Fila etiqueta={t.venta.cliente} valor={cliente.nombre} />}
-          <Fila fuerte etiqueta={t.comun.total} valor={formatearMonto(total)} tono="verde" />
-          {!suficiente && <div className="py-2"><Aviso tipo="alerta">{t.venta.avisoInventario(cant(inventario, producto.unidad))}</Aviso></div>}
+          <Fila fuerte etiqueta={t.comun.total} valor={formatearMonto(totalAConfirmar)} tono="verde" />
         </Confirmacion>
       )}
     </Pantalla>
+  );
+}
+
+/** Solo el dueño: vender a otro precio (por ejemplo, un descuento en repuestos). */
+function CambiarPrecio({ unidad, lista, actual, onListo, onCerrar }: { unidad: Unidad; lista: Centavos; actual?: Centavos; onListo: (p: Centavos) => void; onCerrar: () => void }) {
+  const [texto, setTexto] = useState(actual === undefined ? '' : String(actual / 100));
+  const [error, setError] = useState('');
+  const precio = leerMonto(texto);
+  return (
+    <Dialogo titulo={t.venta.cambiarPrecioTitulo} onCerrar={onCerrar}>
+      <p>{t.venta.cambiarPrecioAyuda}</p>
+      <Tarjeta>
+        <Fila etiqueta={t.venta.precioDeListaCorto} valor={formatearMonto(lista)} />
+        <Fila fuerte etiqueta={t.venta.precioNuevo(unidadSingular(unidad))} valor={precio ? formatearMonto(precio) : '—'} tono="verde" />
+      </Tarjeta>
+      <Teclado valor={texto} onCambio={(v) => { setTexto(v); setError(''); }} decimales={2} />
+      {error && <Aviso tipo="error">{error}</Aviso>}
+      <Boton icono="ok" onClick={() => (precio && precio > 0 ? onListo(precio) : setError(t.errores.precioObligatorio))}>{t.venta.usarPrecio}</Boton>
+      {actual !== undefined && <Boton variante="secundario" onClick={() => onListo(lista)}>{t.venta.volverALista}</Boton>}
+      <Boton variante="plano" onClick={onCerrar}>{t.comun.cancelar}</Boton>
+    </Dialogo>
   );
 }
 

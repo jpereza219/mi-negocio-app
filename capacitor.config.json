@@ -2,5 +2,6 @@
   "appId": "hn.cajaclara.app",
   "appName": "Caja Clara",
   "webDir": "dist-app",
-  "android": { "backgroundColor": "#f1f5f9" }
+  "android": { "backgroundColor": "#f1f5f9" },
+  "plugins": { "SystemBars": { "insetsHandling": "css", "initialViewportFitValueHint": "cover" } }
 }

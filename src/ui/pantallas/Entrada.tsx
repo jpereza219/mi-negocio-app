@@ -8,6 +8,7 @@ import { SelectorDeTema } from '../componentes/SelectorDeTema';
 import { mensajeDeError } from '../formato';
 import { Asistente } from './Asistente';
 import { Unirse } from './Celulares';
+import { usuarioFijo } from '../../sinc/automatico';
 
 type Paso = { tipo: 'inicio' } | { tipo: 'unirse'; codigo?: string } | { tipo: 'nuevo'; archivo?: boolean } | { tipo: 'usuarios'; negocio: Negocio } | { tipo: 'pin'; negocio: Negocio; usuario: Usuario };
 
@@ -24,7 +25,11 @@ export function Entrada({ onEntrar }: { onEntrar: (u: Usuario) => void }) {
   if (paso.tipo === 'nuevo') return <Asistente onListo={onEntrar} desdeArchivo={paso.archivo} onSalir={() => setPaso({ tipo: 'inicio' })} />;
   if (paso.tipo === 'unirse') {
     return <Unirse codigoInicial={paso.codigo} onVolver={() => { location.hash = '#/venta'; setPaso({ tipo: 'inicio' }); }}
-      onListo={(negocio) => { location.hash = '#/venta'; setPaso({ tipo: 'usuarios', negocio }); }} />;
+      onListo={async ({ negocio, usuarioId }) => {
+        location.hash = '#/venta';
+        const usuario = usuarioId ? await repo.obtener('usuarios', usuarioId) : undefined;
+        setPaso(usuario ? { tipo: 'pin', negocio, usuario } : { tipo: 'usuarios', negocio });
+      }} />;
   }
   if (paso.tipo === 'pin') return <Pin usuario={paso.usuario} onEntrar={onEntrar} onVolver={() => setPaso({ tipo: 'usuarios', negocio: paso.negocio })} />;
 
@@ -38,7 +43,7 @@ export function Entrada({ onEntrar }: { onEntrar: (u: Usuario) => void }) {
   return (
     <div className="min-h-dvh max-w-md mx-auto flex flex-col">
       <Encabezado titulo={t.app} />
-      <main className="p-4 flex flex-col gap-3">
+      <main className="p-4 seguro-pie flex flex-col gap-3">
         {negocios.length === 0 ? (
           <>
             <h2 className="text-2xl font-bold">{t.entrada.bienvenida}</h2>
@@ -86,20 +91,24 @@ export function CargarEjemplo() {
 
 function Usuarios({ negocio, onElegir, onVolver, onNuevo }: { negocio: Negocio; onElegir: (u: Usuario) => void; onVolver?: () => void; onNuevo: () => void }) {
   const usuarios = useConsulta(() => repo.listar('usuarios', { negocioId: negocio.id }), [negocio.id]);
+  // En el celular de un vendedor solo aparece él.
+  const fijo = useConsulta(async () => (await usuarioFijo(negocio.id)) ?? null, [negocio.id]);
   const puntos = useConsulta(() => repo.listar('puntos', { negocioId: negocio.id }), [negocio.id]);
-  if (!usuarios || !puntos) return null;
-  const activos = usuarios.filter((u) => u.activo).sort((a, b) => (a.rol === b.rol ? a.nombre.localeCompare(b.nombre) : a.rol === 'dueno' ? -1 : 1));
+  if (!usuarios || !puntos || fijo === undefined) return null;
+  const vendedorFijo = fijo ? usuarios.find((u) => u.id === fijo) : undefined;
+  const activos = usuarios.filter((u) => u.activo && (!vendedorFijo || u.id === vendedorFijo.id)).sort((a, b) => (a.rol === b.rol ? a.nombre.localeCompare(b.nombre) : a.rol === 'dueno' ? -1 : 1));
   return (
     <div className="min-h-dvh max-w-md mx-auto flex flex-col">
       <Encabezado titulo={negocio.nombre} volver={onVolver} />
-      <main className="p-4 flex flex-col gap-3">
+      <main className="p-4 seguro-pie flex flex-col gap-3">
         <h2 className="text-xl font-bold">{t.entrada.elegirUsuario}</h2>
+        {vendedorFijo && <Aviso tipo="info">{t.celulares.soloVendedor(vendedorFijo.nombre)}</Aviso>}
         {activos.map((u) => {
           const punto = puntos.find((p) => p.id === u.puntoId)?.nombre;
           return <ElementoLista key={u.id} icono="usuario" titulo={u.nombre}
             detalle={[t.roles[u.rol], punto].filter(Boolean).join(' · ')} onClick={() => onElegir(u)} />;
         })}
-        {!onVolver && <Boton variante="plano" onClick={onNuevo}>{t.entrada.otroNegocio}</Boton>}
+        {!onVolver && !vendedorFijo && <Boton variante="plano" onClick={onNuevo}>{t.entrada.otroNegocio}</Boton>}
         <SelectorDeTema />
       </main>
     </div>
@@ -119,7 +128,7 @@ function Pin({ usuario, onEntrar, onVolver }: { usuario: Usuario; onEntrar: (u: 
   return (
     <div className="min-h-dvh max-w-md mx-auto flex flex-col">
       <Encabezado titulo={t.entrada.pinDe(usuario.nombre)} volver={onVolver} />
-      <main className="p-4 flex flex-col gap-4">
+      <main className="p-4 seguro-pie flex flex-col gap-4">
         <h2 className="text-xl font-bold text-center">{t.entrada.escribaPin}</h2>
         <div role="status" aria-label={t.entrada.digitosEscritos(pin.length)} className="flex justify-center gap-4 py-2">
           {[0, 1, 2, 3].map((i) => (

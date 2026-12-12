@@ -115,3 +115,18 @@ Decisiones del dueño del producto:
 - **Cobro:** gratis mientras se valida. La ayuda con la primera configuración se puede cobrar aparte, fuera de la app. No hay pagos dentro de la app.
 - **Identificador:** `hn.cajaclara.app` (antes `hn.minegocio.app`, provisional). El teléfono trata la app con el identificador nuevo como una app distinta: la de pruebas anterior queda instalada al lado, con sus datos, y se puede desinstalar.
 - **Contacto público:** honorconsultancyservices@gmail.com, en la política de privacidad y en la ficha.
+
+## Inventario, ventas de varios productos y otros negocios (sexta ronda, 12 de diciembre de 2026)
+
+Tras probar el APK en un celular:
+
+- **Nunca se vende más de lo que hay**, ni el dueño. Antes se podía elegir "avisar"; dejaba inventarios negativos y cierres que no cuadraban. Si falta producto, se registra la compra o se ajusta el inventario. La opción vieja queda en los datos sin uso.
+- **Servicios:** un producto puede no llevar inventario (viajes de mototaxi, mano de obra, mandados). No se cuenta en inventario, compras ni cierres; sí en ventas y ganancia.
+- **Varios productos en una venta:** opción por negocio, encendida para tiendas, repuestos y perfumes. Cada línea se guarda como una venta, unidas por un número de venta común; se anulan línea por línea.
+- **Precio especial:** solo el dueño puede cambiar el precio en una venta. Se guarda el precio de lista para que el cambio quede a la vista.
+- **Búsqueda:** con más de 6 productos, la venta muestra un buscador por nombre o código y los 6 más vendidos. Los productos se ordenan por lo que más se vende en ese punto.
+- **Invitaciones por rol:** la invitación de un vendedor abre directo su PIN y ese celular solo deja entrar a ese vendedor. La del dueño es aparte. Los datos del negocio llegan completos a los dos celulares: la separación es de pantallas, no de cifrado. Separar los datos requeriría una llave por rol.
+- **Informe en PDF:** del periodo, punto y productos elegidos en el panel. Se arma en el celular; no sale a ningún servidor.
+- **Espacio con el tiempo:** las ventas pesan muy poco (un año de un negocio con 50 ventas al día ocupa unos 10 MB). Las fotos son lo que pesa y ya se reducen al guardarlas. Por eso no se borra nada; si llegara a hacer falta, se agregaría archivar años viejos en un archivo.
+- **Ubicación de los puntos fijos:** opcional, tomada con el GPS del celular. Queda en los celulares del negocio.
+- **Asistente con IA (idea, no construida):** consultar el negocio con Claude sería útil como auditor, pero obliga a enviar los datos a un servicio externo, en tensión con la promesa de privacidad. Si se hace, debe ser opcional, avisando qué datos salen, y tiene un costo por consulta.

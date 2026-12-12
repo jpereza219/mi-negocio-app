@@ -131,6 +131,18 @@ describe('conexión entre celulares', () => {
     expect(await vendedor.aplicar(negocio.id, { productos: [{ r: { ...gasolina, precio: 1 }, t: 5 }] })).toBe(0);
     expect((await vendedor.obtener('productos', gasolina.id))?.precio).toBe(3350);
   });
+  it('un servicio vendido en otro celular no crea inventario', async () => {
+    const lavado: Producto = { ...gasolina, id: crypto.randomUUID(), nombre: 'Lavado', unidad: 'servicio', precio: 10000, presentaciones: [], servicio: true };
+    await guardarProducto(dueno, usuarioDueno, lavado);
+    await sincronizar(dueno, puente, negocio.id);
+    await sincronizar(vendedor, puente, negocio.id);
+    await registrarVenta(vendedor, usuarioVendedor, { puntoId: punto.id, productoId: lavado.id, cantidad: 1000, total: 10000, formaPago: 'efectivo' });
+    await sincronizar(vendedor, puente, negocio.id);
+    await sincronizar(dueno, puente, negocio.id);
+    expect(await dueno.listar('ventas', { negocioId: negocio.id })).toHaveLength(1);
+    expect((await inventario(dueno, negocio.id)).some((x) => x.productoId === lavado.id)).toBe(false);
+    expect(await inventario(dueno, negocio.id)).toEqual(await inventario(vendedor, negocio.id));
+  });
 
   it('no acepta registros de otro negocio', async () => {
     expect(await vendedor.aplicar(negocio.id, { productos: [{ r: { ...gasolina, id: 'x', negocioId: 'otro' }, t: Date.now() }] })).toBe(0);

@@ -12,8 +12,8 @@ export type Milesimas = number;
 export type CostoUnitario = number;
 export type Dia = string;
 
-export type Unidad = 'litro' | 'galon' | 'barril' | 'viaje' | 'cilindro' | 'unidad';
-export const UNIDADES: Unidad[] = ['litro', 'galon', 'barril', 'viaje', 'cilindro', 'unidad'];
+export type Unidad = 'litro' | 'galon' | 'barril' | 'viaje' | 'cilindro' | 'unidad' | 'frasco' | 'servicio';
+export const UNIDADES: Unidad[] = ['litro', 'galon', 'barril', 'viaje', 'cilindro', 'unidad', 'frasco', 'servicio'];
 
 /** 'sinContacto': cobro con tarjeta o celular acercado, hecho con la app del banco. La app solo lo registra. */
 export type FormaPago = 'efectivo' | 'transferencia' | 'tarjeta' | 'sinContacto' | 'credito' | 'otro';
@@ -34,7 +34,10 @@ export interface Negocio {
   nombre: string;
   moneda: 'HNL';
   toleranciaInventarioPct: number;
+  /** Ya no se usa: desde la versión 0.2 nunca se vende más de lo que hay en inventario. */
   inventarioInsuficiente: 'avisar' | 'bloquear';
+  /** Venta con varios productos (tiendas, repuestos, perfumes). */
+  variosProductos?: boolean;
   transferencia?: DatosTransferencia;
   esEjemplo?: boolean;
   creadoEn: string;
@@ -60,6 +63,8 @@ export interface Punto {
   tipo: 'fijo' | 'movil';
   /** Fondo inicial de caja sugerido al hacer el cierre. */
   fondoInicial: Centavos;
+  /** Ubicación opcional de un punto fijo, tomada con el GPS del celular. */
+  ubicacion?: { lat: number; lng: number };
   activo: boolean;
   creadoEn: string;
 }
@@ -81,6 +86,10 @@ export interface Producto {
   /** Por debajo de esta cantidad se avisa de inventario bajo. */
   umbralBajo: Milesimas;
   presentaciones: Presentacion[];
+  /** Servicio: no lleva inventario (viaje de mototaxi, mano de obra). */
+  servicio?: boolean;
+  /** Código o referencia para buscarlo (repuestos). */
+  codigo?: string;
   activo: boolean;
   creadoEn: string;
 }
@@ -157,6 +166,10 @@ export interface Venta extends Movimiento {
   capturaAdjuntoId?: Id;
   clienteId?: Id;
   anulada?: Anulacion;
+  /** Ventas registradas juntas (varios productos en una misma venta) comparten este número. */
+  ticketId?: Id;
+  /** Precio de lista por unidad base cuando el dueño vendió a otro precio. */
+  precioLista?: Centavos;
 }
 
 export interface Cliente {

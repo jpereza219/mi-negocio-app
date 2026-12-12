@@ -14,21 +14,25 @@ El nombre de la app es "Caja Clara" (antes "Mi Negocio"). Está en `src/config.t
 
 | Módulo | Quién lo usa | Qué hace |
 | --- | --- | --- |
-| Registrar venta | Vendedor y dueño | Por cantidad o por monto; efectivo, transferencia, tarjeta, crédito u otro |
+| Registrar venta | Vendedor y dueño | Por cantidad o por monto; uno o varios productos; búsqueda por nombre o código; nunca más de lo que hay en inventario |
 | Compras y gastos | Dueño | Suma al inventario y recalcula el costo por unidad; gastos aparte |
 | Cierre del día | Vendedor y dueño | Dinero esperado contra dinero contado; medición opcional del inventario |
 | Ventas a crédito | Dueño | Clientes con saldo pendiente, abonos e historial |
-| Panel | Dueño | Ventas, ganancia, gastos, inventario, cierres; compartir y exportar a CSV |
+| Panel | Dueño | Ventas, ganancia, gastos, inventario, cierres; filtro por producto; informe en PDF; compartir y exportar a CSV |
 | Configuración | Dueño | Negocio, puntos de venta, productos, precios, usuarios y PIN |
 
 La app **no procesa pagos, no recibe dinero y no guarda datos de tarjetas**. Los pagos con tarjeta o transferencia solo se registran.
 
 ## Probarla con datos de ejemplo
 
-En la primera pantalla (o en Más → Configuración) toque **Cargar datos de ejemplo**. Se crean dos negocios con 30 días de movimientos:
+En la primera pantalla (o en Más → Configuración) toque **Cargar datos de ejemplo**. Se crean seis negocios con 30 días de movimientos:
 
-- **Combustible La Esperanza**: un punto fijo, gasolina súper y regular.
 - **Agua Los Pinos**: dos pipas, agua por barril y por viaje.
+- **Combustible La Esperanza**: un punto fijo, gasolina súper, regular y diésel.
+- **Mototaxis El Sitio**: dos mototaxis; los viajes son servicios, sin inventario.
+- **Perfumería Aroma**: perfumes por frasco, ventas con varios productos.
+- **Repuestos El Motor**: 20 repuestos de carro con código, más mano de obra.
+- **MotoRepuestos Don Beto**: repuestos de moto, más servicios de taller.
 
 El PIN de todos los usuarios de ejemplo es **1234**.
 

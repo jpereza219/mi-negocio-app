@@ -12,23 +12,42 @@ import { generarEjemplo } from './generar';
 const ahora = new Date(2026, 11, 11, 10, 0);
 
 describe('datos de ejemplo', () => {
-  const [combustible, agua] = generarEjemplo(ahora);
+  const lotes = generarEjemplo(ahora);
+  const [agua, combustible, mototaxis, perfumes, repuestosCarro, repuestosMoto] = lotes;
 
-  it('crea los dos negocios con sus puntos, productos y usuarios', () => {
+  it('crea los seis negocios con sus puntos, productos y usuarios', () => {
+    expect(lotes.map((l) => l.negocios![0].nombre)).toEqual([
+      'Agua Los Pinos (ejemplo)', 'Combustible La Esperanza (ejemplo)', 'Mototaxis El Sitio (ejemplo)',
+      'Perfumería Aroma (ejemplo)', 'Repuestos El Motor (ejemplo)', 'MotoRepuestos Don Beto (ejemplo)',
+    ]);
     expect(combustible.puntos!.map((p) => [p.nombre, p.tipo])).toEqual([['Casa', 'fijo']]);
-    expect(combustible.productos!.map((p) => p.nombre)).toEqual(['Gasolina súper', 'Gasolina regular']);
+    expect(combustible.productos!.map((p) => p.nombre)).toEqual(['Gasolina súper', 'Gasolina regular', 'Diésel']);
     expect(combustible.usuarios!.map((u) => u.rol)).toEqual(['dueno', 'vendedor']);
     expect(combustible.compras!.every((c) => c.unidadEscrita === 'barril')).toBe(true);
     expect(agua.puntos!.map((p) => [p.nombre, p.tipo])).toEqual([['Pipa 1', 'movil'], ['Pipa 2', 'movil']]);
     expect(agua.usuarios!.map((u) => u.rol)).toEqual(['dueno', 'vendedor', 'vendedor']);
     expect(agua.gastos!.some((g) => g.concepto === 'Combustible de la pipa')).toBe(true);
+    expect(mototaxis.productos!.every((p) => p.servicio)).toBe(true);
+    expect(mototaxis.existencias).toHaveLength(0);
+    for (const l of [perfumes, repuestosCarro, repuestosMoto]) {
+      expect(l.negocios![0].variosProductos).toBe(true);
+      expect(l.productos!.filter((p) => !p.servicio).every((p) => p.codigo)).toBe(true);
+      expect(l.ventas!.some((v) => v.ticketId)).toBe(true);
+    }
+    expect(repuestosCarro.productos!.length).toBeGreaterThan(20);
   });
 
-  for (const [nombre, lote] of [['combustible', combustible], ['agua', agua]] as const) {
-    it(`${nombre}: 30 días con todas las formas de pago y números que cuadran`, () => {
+  it('ningún ejemplo vende más de lo que tiene', () => {
+    for (const l of lotes) for (const e of l.existencias!) expect(e.cantidad, l.negocios![0].nombre).toBeGreaterThanOrEqual(0);
+  });
+
+  for (const lote of lotes) {
+    const nombre = lote.negocios![0].nombre;
+    const variado = lote === combustible || lote === agua;
+    it(`${nombre}: 30 días de ventas y números que cuadran`, () => {
       const ventas = lote.ventas!;
       expect(new Set(ventas.map((v) => v.dia)).size).toBe(31);
-      for (const f of FORMAS_PAGO) expect(ventas.some((v) => v.formaPago === f), f).toBe(true);
+      if (variado) for (const f of FORMAS_PAGO) expect(ventas.some((v) => v.formaPago === f), f).toBe(true);
       expect(ventas.filter((v) => v.formaPago === 'credito').every((v) => v.clienteId)).toBe(true);
       expect(lote.abonos!.length).toBeGreaterThan(0);
       expect(lote.cierres!.length).toBe(30 * lote.puntos!.length);
@@ -61,7 +80,7 @@ describe('datos de ejemplo', () => {
   it('se carga una sola vez', async () => {
     const repo = new RepositorioDexie(abrirBase('prueba-ejemplo'));
     await cargarEjemplo(repo, ahora);
-    expect(await repo.negocios()).toHaveLength(2);
+    expect(await repo.negocios()).toHaveLength(6);
     await expect(cargarEjemplo(repo, ahora)).rejects.toMatchObject({ clave: 'ejemploYaCargado' });
   });
 });

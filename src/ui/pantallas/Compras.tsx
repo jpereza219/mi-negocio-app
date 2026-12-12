@@ -59,7 +59,7 @@ export function NuevaCompra() {
     const f = { negocioId: negocio.id };
     const [productos, existencias, compras] = await Promise.all([repo.listar('productos', f), repo.listar('existencias', f), repo.listar('compras', f)]);
     return {
-      productos: productos.filter((p) => p.activo).sort((a, b) => a.nombre.localeCompare(b.nombre)), existencias,
+      productos: productos.filter((p) => p.activo && !p.servicio).sort((a, b) => a.nombre.localeCompare(b.nombre)), existencias,
       compras: compras.sort((a, b) => b.creadoEn.localeCompare(a.creadoEn)),
     };
   }, [negocio.id]);

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ajustarInventario, repo, useConsulta } from '../../datos';
 import { leerCantidad } from '../../dominio/cantidades';
@@ -13,7 +13,9 @@ import { useSesion } from '../../sesion/Sesion';
 import { t } from '../../textos/es';
 import { Aviso, Boton, Campo, CampoNumerico, Dialogo, Etiqueta, Fila, Opciones, Pantalla, Selector, Tarjeta, Titulo } from '../componentes';
 import { GraficoDeBarras } from '../componentes/GraficoDeBarras';
-import { compartir, csvDeCierres, csvDeCompras, csvDeVentas, descargarCsv, textoDeResumen } from '../exportar';
+import { compartir, csvDeCierres, csvDeCompras, csvDeVentas, descargarBinario, descargarCsv, textoDeResumen } from '../exportar';
+import { crearInformePdf } from '../informePdf';
+import { armarInforme } from '../../dominio/informe';
 import { cant, mensajeDeError, unidadSingular } from '../formato';
 import { ResumenDeCierre } from './Cierres';
 
@@ -28,6 +30,8 @@ export function Panel() {
   const [puntoId, setPuntoId] = useState('');
   const [aviso, setAviso] = useState<{ tipo: 'exito' | 'error'; texto: string }>();
   const [ajustar, setAjustar] = useState<{ producto: Producto; existencia: Existencia }>();
+  const [elegidos, setElegidos] = useState<string[]>([]);
+  const [preparando, setPreparando] = useState(false);
 
   const rango: Rango = periodo === 'rango' ? (desde <= hasta ? { desde, hasta } : { desde: hasta, hasta: desde }) : rangoDe(periodo, hoy());
   const datos = useConsulta(async () => {
@@ -43,10 +47,32 @@ export function Panel() {
   }, [negocio.id, puntoId, rango.desde, rango.hasta]);
 
   if (!datos) return <Pantalla titulo={t.panel.titulo}>{null}</Pantalla>;
-  const r = resumenPeriodo(datos.ventas, datos.gastos, datos.ajustes);
+  // Filtro por producto: si hay productos elegidos, las cifras se calculan solo con sus ventas.
+  const filtrando = elegidos.length > 0;
+  const deElegidos = <T extends { productoId?: string }>(xs: T[]) => (filtrando ? xs.filter((x) => x.productoId && elegidos.includes(x.productoId)) : xs);
+  const ventas = deElegidos(datos.ventas);
+  const r = resumenPeriodo(ventas, filtrando ? [] : datos.gastos, deElegidos(datos.ajustes));
+  const conVentas = datos.productos.filter((p) => datos.ventas.some((v) => v.productoId === p.id));
+  const alternar = (id: string) => setElegidos((xs) => (xs.includes(id) ? xs.filter((x) => x !== id) : [...xs, id]));
   const nombrePunto = puntoId ? puntos.find((p) => p.id === puntoId)?.nombre ?? '' : t.panel.todosLosPuntos;
   const vendidos = datos.productos.filter((p) => r.unidadesPorProducto[p.id]);
   const cierres = [...datos.cierres].sort((a, b) => b.dia.localeCompare(a.dia));
+
+  const alInforme = async () => {
+    setPreparando(true); setAviso(undefined);
+    try {
+      const todo = { negocioId: negocio.id };
+      const [todas, abonos] = await Promise.all([repo.listar('ventas', todo), repo.listar('abonos', todo)]);
+      const informe = armarInforme({
+        rango, ventas, gastos: filtrando ? [] : datos.gastos, ajustes: deElegidos(datos.ajustes), compras: deElegidos(datos.compras), cierres: datos.cierres,
+        productos: datos.productos, existencias: deElegidos(datos.existencias),
+        ventasACredito: todas.filter((v) => v.formaPago === 'credito' && (!puntoId || v.puntoId === puntoId)), abonos: abonos.filter((a) => !puntoId || a.puntoId === puntoId),
+      });
+      const filtro = filtrando ? datos.productos.filter((p) => elegidos.includes(p.id)).map((p) => p.nombre).join(', ') : undefined;
+      const blob = await crearInformePdf(negocio.nombre, nombrePunto, filtro, informe, datos);
+      await descargarBinario(`${t.informe.archivo}_${negocio.nombre.replace(/[^\p{L}\p{N}]+/gu, '-')}_${rango.desde}_${rango.hasta}.pdf`, blob);
+    } catch (e) { setAviso({ tipo: 'error', texto: mensajeDeError(e) }); } finally { setPreparando(false); }
+  };
 
   const alCompartir = async () => {
     const resultado = await compartir(textoDeResumen(negocio.nombre, rango, nombrePunto, r, datos.productos));
@@ -70,11 +96,21 @@ export function Panel() {
           opciones={[{ valor: '', texto: t.panel.todosLosPuntos }, ...puntos.map((p) => ({ valor: p.id, texto: p.nombre }))]} />
       )}
 
+      {conVentas.length > 1 && (
+        <div role="group" aria-label={t.panel.filtrarProductos}>
+          <p className="font-semibold mb-1">{t.panel.filtrarProductos}</p>
+          <div className="flex flex-wrap gap-2">
+            <Chip activo={!filtrando} onClick={() => setElegidos([])}>{t.panel.todos}</Chip>
+            {conVentas.map((p) => <Chip key={p.id} activo={elegidos.includes(p.id)} onClick={() => alternar(p.id)}>{p.nombre}</Chip>)}
+          </div>
+          {filtrando && <p className="text-sm text-slate-700 mt-1">{t.panel.filtroAyuda}</p>}
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-2">
         <Cifra titulo={t.panel.totalVendido} valor={formatearMonto(r.totalVendido)} tono="verde" ancha />
         <Cifra titulo={t.panel.ganancia} valor={formatearMonto(r.ganancia)} tono={r.ganancia < 0 ? 'rojo' : undefined} />
-        <Cifra titulo={t.panel.gastos} valor={formatearMonto(r.gastos)} />
-        <Cifra titulo={t.panel.gananciaDespues} valor={formatearMonto(r.gananciaDespuesDeGastos)} tono={r.gananciaDespuesDeGastos < 0 ? 'rojo' : undefined} ancha />
+        {!filtrando && <Cifra titulo={t.panel.gastos} valor={formatearMonto(r.gastos)} />}
+        {!filtrando && <Cifra titulo={t.panel.gananciaDespues} valor={formatearMonto(r.gananciaDespuesDeGastos)} tono={r.gananciaDespuesDeGastos < 0 ? 'rojo' : undefined} ancha />}
         <Tarjeta className="col-span-2">
           <h2 className="text-slate-700 font-semibold">{t.panel.unidadesVendidas}</h2>
           {vendidos.length === 0 && <p className="text-xl font-bold">{t.panel.sinVentas}</p>}
@@ -84,15 +120,17 @@ export function Panel() {
       <p className="text-sm text-slate-700 -mt-1">{t.panel.ganancia}: {t.panel.gananciaAyuda}</p>
 
       <Boton icono="compartir" variante="exito" onClick={alCompartir}>{t.panel.compartir}</Boton>
+      <Boton icono="archivo" variante="secundario" disabled={preparando} onClick={alInforme}>{preparando ? t.informe.preparando : t.informe.boton}</Boton>
+      <p className="text-sm text-slate-700 -mt-1">{t.informe.ayuda}</p>
       {aviso && <Aviso tipo={aviso.tipo}>{aviso.texto}</Aviso>}
 
       <Tarjeta>
         <Titulo>{t.panel.ventasPorDia}</Titulo>
-        <GraficoDeBarras datos={ventasPorDia(datos.ventas, rango)} />
+        <GraficoDeBarras datos={ventasPorDia(ventas, rango)} />
       </Tarjeta>
 
-      <TablaDeGrupos titulo={t.panel.porPunto} grupos={ventasPorPunto(datos.ventas)} nombre={(id) => datos.puntos.find((p) => p.id === id)?.nombre ?? ''} />
-      <TablaDeGrupos titulo={t.panel.porVendedor} grupos={ventasPorVendedor(datos.ventas)} nombre={(id) => datos.usuarios.find((u) => u.id === id)?.nombre ?? ''} />
+      <TablaDeGrupos titulo={t.panel.porPunto} grupos={ventasPorPunto(ventas)} nombre={(id) => datos.puntos.find((p) => p.id === id)?.nombre ?? ''} />
+      <TablaDeGrupos titulo={t.panel.porVendedor} grupos={ventasPorVendedor(ventas)} nombre={(id) => datos.usuarios.find((u) => u.id === id)?.nombre ?? ''} />
 
       <Tarjeta>
         <Titulo>{t.panel.inventario}</Titulo>
@@ -103,7 +141,7 @@ export function Panel() {
           return (
             <div key={punto.id} className="mb-2">
               <h3 className="font-bold">{punto.nombre}</h3>
-              {datos.productos.map((p) => {
+              {datos.productos.filter((p) => !p.servicio && (!filtrando || elegidos.includes(p.id))).map((p) => {
                 const e = filas.find((x) => x.productoId === p.id);
                 if (!e) return null;
                 const bajo = inventarioBajo(e.cantidad, p.umbralBajo);
@@ -134,8 +172,9 @@ export function Panel() {
 
       <Tarjeta className="flex flex-col gap-2">
         <Titulo>{t.panel.exportar}</Titulo>
-        <Boton variante="secundario" icono="descargar" onClick={() => descargarCsv(t.csv.archivoVentas, rango, csvDeVentas(datos.ventas, datos))}>{t.panel.exportarVentas}</Boton>
-        <Boton variante="secundario" icono="descargar" onClick={() => descargarCsv(t.csv.archivoCompras, rango, csvDeCompras(datos.compras, datos))}>{t.panel.exportarCompras}</Boton>
+        <p className="text-sm text-slate-700">{t.panel.exportarAyuda}</p>
+        <Boton variante="secundario" icono="descargar" onClick={() => descargarCsv(t.csv.archivoVentas, rango, csvDeVentas(ventas, datos))}>{t.panel.exportarVentas}</Boton>
+        <Boton variante="secundario" icono="descargar" onClick={() => descargarCsv(t.csv.archivoCompras, rango, csvDeCompras(deElegidos(datos.compras), datos))}>{t.panel.exportarCompras}</Boton>
         <Boton variante="secundario" icono="descargar" onClick={() => descargarCsv(t.csv.archivoCierres, rango, csvDeCierres(datos.cierres, datos))}>{t.panel.exportarCierres}</Boton>
       </Tarjeta>
 
@@ -147,6 +186,15 @@ export function Panel() {
           }} />
       )}
     </Pantalla>
+  );
+}
+
+function Chip({ activo, onClick, children }: { activo: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" aria-pressed={activo} onClick={onClick}
+      className={`relieve min-h-11 px-3 rounded-full border-2 font-semibold ${activo ? 'bg-blue-700 border-blue-700 text-white [--relieve:#1e3a8a]' : 'bg-superficie border-slate-400'}`}>
+      {children}
+    </button>
   );
 }
 

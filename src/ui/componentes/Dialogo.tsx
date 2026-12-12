@@ -18,8 +18,8 @@ export function Dialogo({ titulo, onCerrar, children, completa }: { titulo: stri
   return (
     <div className="fixed inset-0 z-50 bg-black/70 flex items-end sm:items-center justify-center aparece">
       <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1}
-        className={`sube bg-slate-50 w-full max-w-md overflow-y-auto p-4 flex flex-col gap-3 outline-none
-          ${completa ? 'h-full' : 'max-h-[94dvh] rounded-t-3xl sm:rounded-3xl'}`}>
+        className={`sube bg-slate-50 w-full max-w-md overflow-y-auto p-4 seguro-abajo-dialogo flex flex-col gap-3 outline-none
+          ${completa ? 'h-full seguro-arriba-dialogo' : 'max-h-[calc(94dvh-var(--seguro-arriba))] rounded-t-3xl sm:rounded-3xl'}`}>
         <h2 id={id} className="text-xl font-bold">{titulo}</h2>
         {children}
       </div>

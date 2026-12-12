@@ -78,7 +78,7 @@ export class RepositorioDexie implements Repositorio, AlmacenDeSinc {
     const nombres = TABLAS_ENVIADAS.filter((n) => registros[n]?.length);
     if (!nombres.length) return 0;
     let cambiados = 0;
-    const tablas = [...new Set<Tabla>([...nombres, ...MOVIMIENTOS, 'existencias'])].map((n) => this.bd.table(n));
+    const tablas = [...new Set<Tabla>([...nombres, ...MOVIMIENTOS, 'existencias', 'productos'])].map((n) => this.bd.table(n));
     await this.bd.transaction('rw', [...tablas, this.bd.versiones], async () => {
       for (const n of nombres) {
         const entrantes = registros[n]!.filter((x) => (n === 'negocios' ? x.r.id : (x.r as { negocioId: string }).negocioId) === negocioId);
@@ -93,7 +93,8 @@ export class RepositorioDexie implements Repositorio, AlmacenDeSinc {
       }
       if (cambiados && nombres.some((n) => MOVIMIENTOS.includes(n))) {
         const [compras, ventas, ajustes] = await Promise.all(MOVIMIENTOS.map((n) => this.bd.table(n).where('negocioId').equals(negocioId).toArray()));
-        await this.bd.existencias.bulkPut(recalcularExistencias(negocioId, compras, ventas, ajustes));
+        const servicios = new Set((await this.bd.productos.where('negocioId').equals(negocioId).toArray()).filter((p) => p.servicio).map((p) => p.id));
+        await this.bd.existencias.bulkPut(recalcularExistencias(negocioId, compras, ventas, ajustes, servicios));
       }
     });
     return cambiados;

@@ -1,14 +1,20 @@
 import { ErrorDeNegocio } from '../errores';
 import type { Repositorio } from '../repositorio';
 import { haySuficiente } from '../../dominio/inventario';
-import type { Ajuste, Centavos, Cliente, FormaPago, Id, Milesimas, Usuario, Venta } from '../../dominio/tipos';
+import type { Ajuste, Centavos, Cliente, Existencia, FormaPago, Id, Milesimas, Producto, Usuario, Venta } from '../../dominio/tipos';
 import { exigirDiaAbierto, exigirDueno, exigirPunto, existenciaDe, guardarAdjunto, nuevoId, sello } from './comunes';
 
-export interface DatosDeVenta {
-  puntoId: Id;
+/** Un producto dentro de una venta. */
+export interface LineaDeVenta {
   productoId: Id;
   cantidad: Milesimas;
   total: Centavos;
+  /** Precio por unidad base distinto del de lista. Solo el dueño puede cambiarlo. */
+  precio?: Centavos;
+}
+
+interface DatosComunes {
+  puntoId: Id;
   formaPago: FormaPago;
   referencia?: string;
   captura?: Blob;
@@ -18,23 +24,55 @@ export interface DatosDeVenta {
   ahora?: Date;
 }
 
+export interface DatosDeVenta extends DatosComunes, LineaDeVenta {}
+export interface DatosDeVentaMultiple extends DatosComunes { lineas: LineaDeVenta[] }
+
 export async function registrarVenta(repo: Repositorio, usuario: Usuario, d: DatosDeVenta): Promise<Venta> {
+  const { productoId, cantidad, total, precio, ...comunes } = d;
+  return (await registrarVentas(repo, usuario, { ...comunes, lineas: [{ productoId, cantidad, total, precio }] }))[0];
+}
+
+/**
+ * Registra una venta de uno o varios productos: una sola forma de pago y un solo cliente.
+ * Cada producto queda como una venta propia; si son varios, comparten `ticketId`.
+ * Nunca se vende más de lo que hay en inventario, salvo los servicios, que no llevan inventario.
+ */
+export async function registrarVentas(repo: Repositorio, usuario: Usuario, d: DatosDeVentaMultiple): Promise<Venta[]> {
   exigirPunto(usuario, d.puntoId);
-  if (!(d.cantidad > 0)) throw new ErrorDeNegocio('cantidadInvalida');
-  if (!(d.total > 0)) throw new ErrorDeNegocio('montoInvalido');
+  if (!d.lineas.length) throw new ErrorDeNegocio('cantidadInvalida');
+  for (const l of d.lineas) {
+    if (!(l.cantidad > 0)) throw new ErrorDeNegocio('cantidadInvalida');
+    if (!(l.total > 0)) throw new ErrorDeNegocio('montoInvalido');
+    if (l.precio !== undefined) {
+      exigirDueno(usuario);
+      if (!(l.precio > 0)) throw new ErrorDeNegocio('precioObligatorio');
+    }
+  }
   const nombreNuevo = d.clienteNuevo?.nombre.trim();
   if (d.formaPago === 'credito' && !d.clienteId && !nombreNuevo) throw new ErrorDeNegocio('clienteObligatorio');
 
   const negocio = await repo.obtener('negocios', usuario.negocioId);
-  const producto = await repo.obtener('productos', d.productoId);
-  if (!negocio || !producto) throw new ErrorDeNegocio('noEncontrado');
-
+  if (!negocio) throw new ErrorDeNegocio('noEncontrado');
   const base = sello(usuario, d.puntoId, d.ahora);
   await exigirDiaAbierto(repo, base.negocioId, d.puntoId, base.dia);
 
-  const existencia = await existenciaDe(repo, base.negocioId, d.puntoId, d.productoId);
-  if (negocio.inventarioInsuficiente === 'bloquear' && !haySuficiente(existencia.cantidad, d.cantidad)) {
-    throw new ErrorDeNegocio('inventarioInsuficiente');
+  // Inventario: se suma lo pedido de cada producto, por si aparece en dos líneas.
+  const productos = new Map<Id, Producto>();
+  const existencias = new Map<Id, Existencia>();
+  const pedido = new Map<Id, Milesimas>();
+  for (const l of d.lineas) {
+    if (!productos.has(l.productoId)) {
+      const producto = await repo.obtener('productos', l.productoId);
+      if (!producto) throw new ErrorDeNegocio('noEncontrado');
+      productos.set(l.productoId, producto);
+      existencias.set(l.productoId, await existenciaDe(repo, base.negocioId, d.puntoId, l.productoId));
+    }
+    pedido.set(l.productoId, (pedido.get(l.productoId) ?? 0) + l.cantidad);
+  }
+  for (const [id, cantidad] of pedido) {
+    if (!productos.get(id)!.servicio && !haySuficiente(existencias.get(id)!.cantidad, cantidad)) {
+      throw new ErrorDeNegocio('inventarioInsuficiente');
+    }
   }
 
   let clienteId = d.clienteId;
@@ -47,24 +85,34 @@ export async function registrarVenta(repo: Repositorio, usuario: Usuario, d: Dat
     });
   }
 
-  const venta: Venta = {
-    ...base,
-    productoId: d.productoId,
-    cantidad: d.cantidad,
-    precio: producto.precio,
-    costo: existencia.costo,
-    total: d.total,
-    formaPago: d.formaPago,
-    referencia: d.referencia?.trim() || undefined,
-    capturaAdjuntoId: await guardarAdjunto(repo, base.negocioId, d.captura),
-    clienteId,
-  };
-  await repo.guardar({
-    ventas: [venta],
-    clientes,
-    existencias: [{ ...existencia, cantidad: existencia.cantidad - d.cantidad }],
+  const capturaAdjuntoId = await guardarAdjunto(repo, base.negocioId, d.captura);
+  const ticketId = d.lineas.length > 1 ? nuevoId() : undefined;
+  const ventas: Venta[] = d.lineas.map((l, i) => {
+    const producto = productos.get(l.productoId)!;
+    const cambiado = l.precio !== undefined && l.precio !== producto.precio;
+    return {
+      ...base,
+      id: i === 0 ? base.id : nuevoId(),
+      productoId: l.productoId,
+      cantidad: l.cantidad,
+      precio: cambiado ? l.precio! : producto.precio,
+      precioLista: cambiado ? producto.precio : undefined,
+      costo: existencias.get(l.productoId)!.costo,
+      total: l.total,
+      formaPago: d.formaPago,
+      referencia: d.referencia?.trim() || undefined,
+      capturaAdjuntoId,
+      clienteId,
+      ticketId,
+    };
   });
-  return venta;
+  await repo.guardar({
+    ventas,
+    clientes,
+    existencias: [...pedido].filter(([id]) => !productos.get(id)!.servicio)
+      .map(([id, cantidad]) => ({ ...existencias.get(id)!, cantidad: existencias.get(id)!.cantidad - cantidad })),
+  });
+  return ventas;
 }
 
 /** Anular: solo antes del cierre del día y con motivo. La venta se conserva marcada. */

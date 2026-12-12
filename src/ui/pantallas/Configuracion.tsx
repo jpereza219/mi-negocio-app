@@ -58,7 +58,7 @@ export function ConfigNegocio() {
   const { negocio, usuario } = useSesion();
   const [nombre, setNombre] = useState(negocio.nombre);
   const [tolerancia, setTolerancia] = useState(String(negocio.toleranciaInventarioPct));
-  const [insuficiente, setInsuficiente] = useState(negocio.inventarioInsuficiente);
+  const [varios, setVarios] = useState(negocio.variosProductos ? 'si' : 'no');
   const { guardar, avisos } = useGuardar();
   return (
     <Pantalla titulo={t.config.negocio} volver>
@@ -66,11 +66,13 @@ export function ConfigNegocio() {
       <p><span className="font-semibold">{t.config.moneda}:</span> {t.config.lempiras}</p>
       <h2 className="text-lg font-bold mt-2">{t.config.reglas}</h2>
       <CampoNumerico etiqueta={t.config.tolerancia} ayuda={t.config.toleranciaAyuda} decimales={1} valor={tolerancia} onCambio={setTolerancia} mostrar={(v) => `${Number(v) || 0} %`} />
-      <Opciones etiqueta={t.config.insuficiente} columnas={1} valor={insuficiente} onCambio={setInsuficiente}
-        opciones={[{ valor: 'avisar', texto: t.config.avisar }, { valor: 'bloquear', texto: t.config.bloquear }]} />
+      <Opciones etiqueta={t.config.variosProductos} valor={varios} onCambio={setVarios}
+        opciones={[{ valor: 'si', texto: t.comun.si }, { valor: 'no', texto: t.comun.no }]} />
+      <p className="text-sm text-slate-700 -mt-1">{t.config.variosProductosAyuda}</p>
+      <Aviso tipo="info">{t.config.sinInventarioNoSeVende}</Aviso>
       {avisos}
       <Boton icono="ok" onClick={() => guardar(() => guardarNegocio(repo, usuario, {
-        ...negocio, nombre: nombre.trim(), toleranciaInventarioPct: Number(tolerancia) || 0, inventarioInsuficiente: insuficiente,
+        ...negocio, nombre: nombre.trim(), toleranciaInventarioPct: Number(tolerancia) || 0, inventarioInsuficiente: 'bloquear', variosProductos: varios === 'si',
       }))}>{t.comun.guardar}</Boton>
     </Pantalla>
   );
@@ -135,11 +137,43 @@ function EditarPunto({ punto, onGuardar, onCerrar }: { punto: Punto; onGuardar: 
       <Opciones etiqueta={t.config.tipoPunto} valor={p.tipo} onCambio={(tipo) => setP({ ...p, tipo })}
         opciones={[{ valor: 'fijo', texto: t.tiposPunto.fijo }, { valor: 'movil', texto: t.tiposPunto.movil }]} />
       <CampoNumerico etiqueta={t.config.fondoSugerido} ayuda={t.cierre.fondoAyuda} decimales={2} valor={fondo} onCambio={setFondo} mostrar={(v) => formatearMonto(leerMonto(v) ?? 0)} />
+      {p.tipo === 'fijo' && <Ubicacion valor={p.ubicacion} onCambio={(ubicacion) => setP({ ...p, ubicacion })} />}
       <Opciones oculta etiqueta={t.comun.activo} valor={p.activo ? 'si' : 'no'} onCambio={(v) => setP({ ...p, activo: v === 'si' })} opciones={opcionesActivo} />
       {error && <Aviso tipo="error">{error}</Aviso>}
       <Boton icono="ok" onClick={() => guardar(() => onGuardar({ ...p, nombre: p.nombre.trim(), fondoInicial: leerMonto(fondo) ?? 0 }), onCerrar)}>{t.comun.guardar}</Boton>
       <Boton variante="secundario" onClick={onCerrar}>{t.comun.cancelar}</Boton>
     </Dialogo>
+  );
+}
+
+/** Ubicación opcional de un punto fijo. Se toma solo cuando el dueño toca el botón y se guarda en el celular. */
+function Ubicacion({ valor, onCambio }: { valor?: { lat: number; lng: number }; onCambio: (u?: { lat: number; lng: number }) => void }) {
+  const [buscando, setBuscando] = useState(false);
+  const [error, setError] = useState('');
+  const tomar = () => {
+    if (!navigator.geolocation) return setError(t.config.ubicacionNoDisponible);
+    setBuscando(true); setError('');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => { setBuscando(false); onCambio({ lat: Math.round(pos.coords.latitude * 1e6) / 1e6, lng: Math.round(pos.coords.longitude * 1e6) / 1e6 }); },
+      () => { setBuscando(false); setError(t.config.ubicacionError); },
+      { enableHighAccuracy: true, timeout: 20000 },
+    );
+  };
+  return (
+    <Tarjeta className="flex flex-col gap-2">
+      <h3 className="font-bold">{t.config.ubicacion} <span className="font-normal text-slate-600">({t.comun.opcional})</span></h3>
+      <p className="text-sm text-slate-700">{t.config.ubicacionAyuda}</p>
+      {valor && (
+        <>
+          <p className="tabular-nums">{valor.lat}, {valor.lng}</p>
+          <a className="text-enlace underline font-semibold min-h-12 flex items-center" target="_blank" rel="noreferrer"
+            href={`https://www.google.com/maps/search/?api=1&query=${valor.lat},${valor.lng}`}>{t.config.verEnMapa}</a>
+        </>
+      )}
+      {error && <Aviso tipo="error">{error}</Aviso>}
+      <Boton variante="secundario" icono="ubicacion" disabled={buscando} onClick={tomar}>{buscando ? t.config.buscandoUbicacion : valor ? t.config.actualizarUbicacion : t.config.tomarUbicacion}</Boton>
+      {valor && <Boton variante="plano" onClick={() => onCambio(undefined)}>{t.config.quitarUbicacion}</Boton>}
+    </Tarjeta>
   );
 }
 
@@ -174,7 +208,7 @@ function EditarProducto({ producto, esNuevo, onGuardar, onCerrar }: { producto: 
   const libres = UNIDADES.filter((u) => u !== p.unidad && !pres.some((x) => x.unidad === u));
   const alGuardar = () => guardar(() => {
     const presentaciones: Presentacion[] = pres.map((x) => ({ unidad: x.unidad, equivale: leerCantidad(x.equivale) ?? 0 })).filter((x) => x.equivale > 0 && x.unidad !== p.unidad);
-    return onGuardar({ ...p, nombre: p.nombre.trim(), precio: leerMonto(precio) ?? 0, umbralBajo: leerCantidad(umbral) ?? 0, presentaciones });
+    return onGuardar({ ...p, nombre: p.nombre.trim(), codigo: p.codigo?.trim() || undefined, servicio: p.servicio || undefined, precio: leerMonto(precio) ?? 0, umbralBajo: leerCantidad(umbral) ?? 0, presentaciones });
   }, onCerrar);
 
   return (
@@ -184,8 +218,11 @@ function EditarProducto({ producto, esNuevo, onGuardar, onCerrar }: { producto: 
         ? <Selector<Unidad> etiqueta={t.config.unidad} valor={p.unidad} onCambio={(unidad) => { setP({ ...p, unidad }); setPres(pres.filter((x) => x.unidad !== unidad)); }}
             opciones={UNIDADES.map((u) => ({ valor: u, texto: unidadSingular(u) }))} />
         : <p><span className="font-semibold">{t.config.unidad}:</span> {unidadSingular(p.unidad)}</p>}
+      <Campo etiqueta={t.config.codigo} opcional ayuda={t.config.codigoAyuda} valor={p.codigo ?? ''} onCambio={(codigo) => setP({ ...p, codigo })} maximo={30} />
       <CampoNumerico etiqueta={t.config.precioVenta(unidadSingular(p.unidad))} decimales={2} valor={precio} onCambio={setPrecio} mostrar={(v) => formatearMonto(leerMonto(v) ?? 0)} />
-      <CampoNumerico etiqueta={t.config.umbral} decimales={3} valor={umbral} onCambio={setUmbral} mostrar={(v) => cant(leerCantidad(v) ?? 0, p.unidad)} />
+      <Opciones etiqueta={t.config.llevaInventario} valor={p.servicio ? 'no' : 'si'} onCambio={(v) => setP({ ...p, servicio: v === 'no' })}
+        opciones={[{ valor: 'si', texto: t.config.inventarioSi }, { valor: 'no', texto: t.config.inventarioNo }]} />
+      {!p.servicio && <CampoNumerico etiqueta={t.config.umbral} decimales={3} valor={umbral} onCambio={setUmbral} mostrar={(v) => cant(leerCantidad(v) ?? 0, p.unidad)} />}
 
       <Tarjeta className="flex flex-col gap-2">
         <h3 className="font-bold">{t.config.otrasUnidades}</h3>

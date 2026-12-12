@@ -1,7 +1,7 @@
 import { URL_WEB } from '../config';
-import { almacen } from '../datos';
+import { almacen, repo } from '../datos';
 import type { Id, Negocio } from '../dominio/tipos';
-import { activar, sincronizar, subirCopia, unirse } from './motor';
+import { activar, sincronizar, subirCopia, unirse, usuarioDe } from './motor';
 import { PuenteHttp } from './puente';
 
 /** Servidor puente publicado (carpeta puente/). Solo recibe texto cifrado. */
@@ -39,11 +39,26 @@ export function iniciarConexion() {
 }
 
 /** Enlace de invitación para otro celular. Sube una copia completa del negocio, que el servidor guarda 7 días. */
-export async function invitar(negocioId: Id): Promise<{ codigo: string; enlace: string }> {
+/**
+ * Enlace de invitación para otro celular. Sube una copia completa del negocio, que el servidor guarda 7 días.
+ * Con `usuarioId` es la invitación de un vendedor: en ese celular solo podrá entrar él.
+ */
+export async function invitar(negocioId: Id, usuarioId?: Id): Promise<{ codigo: string; enlace: string; ruta: string }> {
   const previo = await almacen.leerSinc(negocioId);
   const codigo = previo?.llave ?? await activar(almacen, puente, negocioId);
   if (previo) { await sincronizar(almacen, puente, negocioId); await subirCopia(almacen, puente, previo); }
-  return { codigo, enlace: `${URL_WEB}#/unir/${codigo}` };
+  const ruta = `unir/${codigo}${usuarioId ? `/v/${usuarioId}` : ''}`;
+  return { codigo, ruta, enlace: `${URL_WEB}#/${ruta}` };
 }
 
-export const unirseConCodigo = (codigo: string): Promise<Negocio> => unirse(almacen, puente, codigo);
+/** Se une al negocio y devuelve sus datos ya recibidos (con el nombre al día) y, si es de un vendedor, quién. */
+export async function unirseConCodigo(texto: string): Promise<{ negocio: Negocio; usuarioId?: Id }> {
+  const visto = await unirse(almacen, puente, texto);
+  const negocio = (await repo.obtener('negocios', visto.id)) ?? visto;
+  return { negocio, usuarioId: usuarioDe(texto) };
+}
+
+/** Usuario fijo de este celular para el negocio, si es el celular de un vendedor. */
+export async function usuarioFijo(negocioId: Id): Promise<Id | undefined> {
+  return (await almacen.leerSinc(negocioId))?.usuarioId;
+}

@@ -30,7 +30,7 @@ export function Cierre() {
       prepararCierre(repo, negocio.id, punto.id, dia, fondoCentavos), cierreDe(repo, negocio.id, punto.id, dia),
       repo.listar('productos', { negocioId: negocio.id }), repo.listar('existencias', { negocioId: negocio.id, puntoId: punto.id }),
     ]);
-    return { caja, cierre, productos: productos.filter((p) => p.activo).sort((a, b) => a.nombre.localeCompare(b.nombre)), existencias };
+    return { caja, cierre, productos: productos.filter((p) => p.activo && !p.servicio).sort((a, b) => a.nombre.localeCompare(b.nombre)), existencias };
   }, [negocio.id, punto?.id, dia, fondoCentavos]);
 
   if (datos === undefined) return <Pantalla titulo={t.cierre.titulo} volver={esDueno}>{null}</Pantalla>;

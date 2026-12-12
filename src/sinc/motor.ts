@@ -111,14 +111,18 @@ async function recibir(almacen: AlmacenDeSinc, puente: Puente, e: EstadoSinc, ne
 /** Un celular nuevo se une con el código de invitación: baja la copia del negocio y queda conectado. */
 export async function unirse(almacen: AlmacenDeSinc, puente: Puente, codigo: string): Promise<Negocio> {
   const llave = codigoDe(codigo);
+  const usuarioId = usuarioDe(codigo);
   if (!llave) throw new ErrorDeSinc('codigoInvalido');
-  const e: EstadoSinc = { negocioId: '', llave, canal: await canalDe(llave), dispositivo: crypto.randomUUID(), cursor: 0 };
+  const e: EstadoSinc = { negocioId: '', llave, canal: await canalDe(llave), dispositivo: crypto.randomUUID(), cursor: 0, usuarioId };
   // Primera pasada sin guardar nada: solo para saber de qué negocio es el código.
   const visto = await recibir({ ...almacen, aplicar: async () => 0 } as AlmacenDeSinc, puente, e);
   if (!visto.negocio) throw new ErrorDeSinc(visto.leidos ? 'sinDatos' : 'codigoInvalido');
   const negocioId = visto.negocio.id;
   const previo = await almacen.leerSinc(negocioId);
-  if (previo) return visto.negocio; // Este celular ya estaba conectado a ese negocio.
+  if (previo) { // Este celular ya estaba conectado a ese negocio.
+    if (previo.usuarioId !== usuarioId) await almacen.guardarSinc({ ...previo, usuarioId });
+    return visto.negocio;
+  }
   await almacen.guardarSinc({ ...e, negocioId });
   const { cursor } = await recibir(almacen, puente, { ...e, negocioId }, negocioId);
   await almacen.guardarSinc({ ...e, negocioId, cursor, ultimaVez: new Date().toISOString() });
@@ -127,8 +131,12 @@ export async function unirse(almacen: AlmacenDeSinc, puente: Puente, codigo: str
 
 /** Acepta el código solo o el enlace completo de invitación. */
 export function codigoDe(textoPegado: string): string | null {
-  const candidato = textoPegado.trim().split(/[/\s=]/).pop() ?? '';
-  return llaveValida(candidato) ? candidato : null;
+  return textoPegado.trim().split(/[/\s=?&#]/).find(llaveValida) ?? null;
+}
+
+/** Invitación de vendedor: el enlace termina en /v/<id del usuario>. */
+export function usuarioDe(textoPegado: string): string | undefined {
+  return textoPegado.match(/\/v\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i)?.[1];
 }
 
 /**

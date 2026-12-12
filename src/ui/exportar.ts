@@ -58,6 +58,29 @@ export function descargarCsv(nombreArchivo: string, rango: Rango, contenido: str
   descargarArchivo(`${nombreArchivo}_${rango.desde}_${rango.hasta}.csv`, contenido);
 }
 
+/** Guarda un archivo binario (PDF). En la app instalada abre la hoja de compartir. */
+export async function descargarBinario(nombre: string, blob: Blob) {
+  if (Capacitor.isNativePlatform()) {
+    const data = await new Promise<string>((ok, mal) => {
+      const lector = new FileReader();
+      lector.onload = () => ok(String(lector.result).split(',')[1] ?? '');
+      lector.onerror = () => mal(lector.error);
+      lector.readAsDataURL(blob);
+    });
+    const archivo = await Filesystem.writeFile({ path: nombre, data, directory: Directory.Cache });
+    await Share.share({ title: nombre, files: [archivo.uri] }).catch(() => undefined);
+    return;
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = nombre;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export function descargarArchivo(nombre: string, contenido: string) {
   // En la app instalada no hay descargas del navegador: se guarda el archivo y se abre la hoja de compartir.
   if (Capacitor.isNativePlatform()) {

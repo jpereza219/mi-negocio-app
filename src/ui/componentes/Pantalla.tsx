@@ -8,7 +8,8 @@ export function Encabezado({ titulo, volver, derecha }: { titulo: string; volver
   const navegar = useNavigate();
   useEffect(() => { document.title = titulo === t.app ? t.app : `${titulo} · ${t.app}`; }, [titulo]);
   return (
-    <header className="bg-blue-800 text-white px-2 min-h-14 flex items-center gap-1 sticky top-0 z-10">
+    <header className="bg-blue-800 text-white sticky top-0 z-10 seguro-arriba">
+      <div className="px-2 min-h-14 flex items-center gap-1">
       {volver && (
         <button type="button" onClick={typeof volver === 'function' ? volver : () => navegar(-1)}
           className="min-h-12 px-2 flex items-center gap-1 font-semibold rounded-lg active:brightness-75">
@@ -17,6 +18,7 @@ export function Encabezado({ titulo, volver, derecha }: { titulo: string; volver
       )}
       <h1 className="text-xl font-bold px-2 flex-1 min-w-0 break-words">{titulo}</h1>
       {derecha}
+      </div>
     </header>
   );
 }
@@ -36,7 +38,7 @@ export function BarraInferior() {
   const { esDueno } = useSesion();
   return (
     <nav aria-label={t.nav.principal}
-      className="fixed bottom-0 inset-x-0 z-20 bg-superficie border-t border-slate-400 pb-[env(safe-area-inset-bottom)]">
+      className="fixed bottom-0 inset-x-0 z-20 bg-superficie border-t border-slate-400 seguro-abajo">
       <div className="max-w-md mx-auto flex">
         <Enlace a="/venta" icono="venta" texto={t.nav.venta} />
         {esDueno ? (
@@ -63,7 +65,7 @@ export function Pantalla({ titulo, volver, derecha, children, sinBarra }: {
   return (
     <div className="min-h-dvh max-w-md mx-auto flex flex-col">
       <Encabezado titulo={titulo} volver={volver} derecha={derecha} />
-      <main className={`flex-1 p-3 flex flex-col gap-3 ${sinBarra ? 'pb-6' : 'pb-24'}`}>{children}</main>
+      <main className={`flex-1 p-3 flex flex-col gap-3 ${sinBarra ? 'pb-6' : 'seguro-contenido'}`}>{children}</main>
       {!sinBarra && <BarraInferior />}
     </div>
   );

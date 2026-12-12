@@ -23,6 +23,8 @@ export interface EstadoSinc {
   /** Última vez que se envió y recibió todo sin errores. */
   ultimaVez?: string;
   error?: 'sinConexion' | 'servidor';
+  /** Celular de un vendedor: solo ese usuario puede entrar en este celular. */
+  usuarioId?: Id;
 }
 
 export interface Pendiente { n: number; negocioId: Id; t: number; registros: Registros }
