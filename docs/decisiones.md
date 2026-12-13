@@ -130,3 +130,12 @@ Tras probar el APK en un celular:
 - **Espacio con el tiempo:** las ventas pesan muy poco (un año de un negocio con 50 ventas al día ocupa unos 10 MB). Las fotos son lo que pesa y ya se reducen al guardarlas. Por eso no se borra nada; si llegara a hacer falta, se agregaría archivar años viejos en un archivo.
 - **Ubicación de los puntos fijos:** opcional, tomada con el GPS del celular. Queda en los celulares del negocio.
 - **Asistente con IA (idea, no construida):** consultar el negocio con Claude sería útil como auditor, pero obliga a enviar los datos a un servicio externo, en tensión con la promesa de privacidad. Si se hace, debe ser opcional, avisando qué datos salen, y tiene un costo por consulta.
+
+## Tipo de negocio, dos celulares del dueño, espacio e íconos (séptima ronda, 13 de diciembre de 2026)
+
+- **El tipo de negocio se guarda** y adapta la app: palabras (en agua y mototaxis, "chofer" en vez de vendedor, "pipa" o "mototaxi" en vez de punto de venta), el color de la barra de arriba y el ícono del negocio. Se cambia en Configuración → Datos del negocio. Los negocios creados antes no tienen tipo y se ven como siempre.
+- **Varios negocios y límites:** un dueño puede tener varios negocios y cada uno varios vendedores. Para cobrar por plan más adelante, `LIMITES` en `src/config.ts` permite fijar cuántos negocios y vendedores; hoy no hay límite.
+- **Dos celulares del dueño:** cada cambio lleva la versión que conocía el celular que lo hizo. Si dos celulares cambian el mismo dato sin enterarse, queda el más reciente (como antes) y el celular cuyo cambio se reemplazó le muestra al dueño un aviso en el Panel y en Más, con el precio que había puesto y el que quedó. Las ventas, compras y cierres nunca chocan: siempre son registros nuevos.
+- **Poco espacio:** la app revisa el espacio al abrir, cada 10 minutos y al volver a ella. Con menos de 150 MB libres para la app muestra un aviso y deja de guardar fotos nuevas; todo lo demás se sigue guardando. Si algo no se pudo guardar por falta de espacio, lo dice claro. En la versión web pide al navegador que no borre los datos.
+- **Íconos de productos:** 30 íconos dibujados para la app. Se sugieren por el nombre (bujía, filtro, gasolina, viaje…), la unidad o el tipo de negocio, y el dueño puede elegir otro. No hay fotos de productos: pesan mucho más y viajarían a todos los celulares.
+- **Compras con muchos productos:** buscador por nombre o código y, sin buscar, primero lo comprado hace poco.

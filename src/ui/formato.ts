@@ -1,4 +1,5 @@
 import { ErrorDeNegocio } from '../datos/errores';
+import { esFaltaDeEspacio } from './espacio';
 import { formatearCantidad } from '../dominio/cantidades';
 import type { Milesimas, Unidad } from '../dominio/tipos';
 import { t } from '../textos/es';
@@ -13,6 +14,7 @@ export const unidadPlural = (unidad: Unidad): string => t.unidades[unidad][1];
 /** Mensaje para mostrar a partir de cualquier error. */
 export function mensajeDeError(e: unknown): string {
   if (e instanceof ErrorDeNegocio) return t.errores[e.clave];
+  if (esFaltaDeEspacio(e)) return t.errores.sinEspacio;
   console.error(e);
   return t.errores.desconocido;
 }

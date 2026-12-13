@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { cierreDe, registrarVentas, repo, useConsulta } from '../../datos';
 import { aUnidadBase, cantidadATexto, formatearNumero, leerCantidad, precioDePresentacion } from '../../dominio/cantidades';
 import { formatearMonto, leerMonto } from '../../dominio/dinero';
-import { masRepetidos } from '../../dominio/sugerencias';
+import { masRepetidos, normal } from '../../dominio/sugerencias';
 import { haySuficiente } from '../../dominio/inventario';
 import { hoy, sumarDias } from '../../dominio/periodos';
 import { cantidadPorMonto, totalPorCantidad } from '../../dominio/precio';
@@ -14,6 +14,7 @@ import {
 } from '../componentes';
 import { SelectorDePunto } from '../componentes/SelectorDePunto';
 import { cant, mensajeDeError, unidadPlural, unidadSingular } from '../formato';
+import { iconoDe } from '../iconoProducto';
 
 const ICONOS_PAGO: Record<FormaPago, NombreIcono> = {
   efectivo: 'efectivo', transferencia: 'transferencia', tarjeta: 'tarjeta', sinContacto: 'contacto', credito: 'credito', otro: 'otro',
@@ -28,7 +29,6 @@ const SIN_MONTO: Unidad[] = ['unidad', 'frasco', 'servicio', 'cilindro', 'viaje'
 /** Un producto ya agregado a la lista de la venta. */
 interface Linea { clave: string; producto: Producto; unidad: Unidad; escrito: Milesimas; cantidad: Milesimas; total: Centavos; precioBase?: Centavos }
 
-const normal = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 /** Pantalla principal del vendedor. Caso común: escribir, "Registrar venta" y "Confirmar". */
 export function Venta() {
@@ -183,6 +183,7 @@ export function Venta() {
               <button key={p.id} type="button" aria-pressed={p.id === producto.id} onClick={() => elegirProducto(p.id)}
                 className={`min-h-12 px-2 py-1.5 rounded-xl border-2 font-semibold leading-tight text-center break-words
                   ${p.id === producto.id ? 'bg-blue-700 border-blue-700 text-white' : 'relieve bg-superficie border-slate-400'}`}>
+                <Icono nombre={iconoDe(p, negocio.giro)} className="size-6 mx-auto" />
                 {p.nombre}{p.codigo && <span className="block text-xs font-normal opacity-80">{p.codigo}</span>}
               </button>
             ))}
@@ -190,7 +191,7 @@ export function Venta() {
         </div>
       ) : datos.productos.length > 1 && (
         <Opciones etiqueta={t.comun.producto} valor={producto.id} columnas={2} onCambio={elegirProducto}
-          opciones={datos.productos.map((p) => ({ valor: p.id, texto: p.nombre }))} />
+          opciones={datos.productos.map((p) => ({ valor: p.id, texto: p.nombre, icono: iconoDe(p, negocio.giro) }))} />
       )}
       {producto.presentaciones.length > 0 && (
         <Opciones etiqueta={t.venta.unidadDeVenta} valor={unidadVenta} onCambio={(u) => { setUnidad(u); setTexto(''); setPrecioEspecial(undefined); }}
@@ -242,6 +243,7 @@ export function Venta() {
           <h2 className="font-bold">{t.venta.lista(lineas.length)}</h2>
           {lineas.map((l) => (
             <div key={l.clave} className="flex items-center gap-2 border-t border-slate-200 pt-1">
+              <Icono nombre={iconoDe(l.producto, negocio.giro)} className="size-6 text-enlace" />
               <p className="flex-1 min-w-0 break-words">
                 <span className="font-semibold">{l.producto.nombre}</span>
                 <span className="block text-sm text-slate-700">{cant(l.escrito, l.unidad)}{l.precioBase !== undefined ? ` · ${t.venta.precioEspecial}` : ''}</span>

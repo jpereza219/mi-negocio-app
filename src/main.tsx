@@ -4,6 +4,7 @@ import './index.css';
 import { App } from './App';
 import { iniciarConexion } from './sinc/automatico';
 import { iniciarEnlaces } from './ui/enlaces';
+import { iniciarEspacio } from './ui/espacio';
 import { iniciarTema } from './ui/tema';
 import { iniciarVibracion } from './ui/vibrar';
 
@@ -12,8 +13,7 @@ iniciarVibracion();
 iniciarConexion();
 iniciarEnlaces();
 
-// Pide al navegador que no borre los datos guardados en el celular.
-void navigator.storage?.persist?.();
+iniciarEspacio();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

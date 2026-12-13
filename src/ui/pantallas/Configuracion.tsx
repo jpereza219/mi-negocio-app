@@ -5,7 +5,7 @@ import { cantidadATexto, leerCantidad } from '../../dominio/cantidades';
 import { formatearMonto, leerMonto, montoATexto } from '../../dominio/dinero';
 import { equivalenciaConocida } from '../../dominio/inicio';
 import { diaDe, formatearDia } from '../../dominio/periodos';
-import { UNIDADES, type Presentacion, type Producto, type Punto, type Unidad, type Usuario } from '../../dominio/tipos';
+import { GIROS, UNIDADES, type Giro, type Presentacion, type Producto, type Punto, type Unidad, type Usuario } from '../../dominio/tipos';
 import { useSesion } from '../../sesion/Sesion';
 import { t } from '../../textos/es';
 import {
@@ -13,6 +13,9 @@ import {
 } from '../componentes';
 import { cant, mensajeDeError, unidadPlural, unidadSingular } from '../formato';
 import { CargarEjemplo } from './Entrada';
+import { ICONO_GIRO } from '../giro';
+import { iconoDe } from '../iconoProducto';
+import { ICONOS_PRODUCTO, Icono } from '../componentes/Icono';
 
 /** Medidas conocidas ya llenas: 1 galón = 3.785 litros. Las demás quedan vacías. */
 const equivalenciaDe = (base: Unidad, u: Unidad): string => { const e = equivalenciaConocida(base, u); return e ? cantidadATexto(e) : ''; };
@@ -59,11 +62,15 @@ export function ConfigNegocio() {
   const [nombre, setNombre] = useState(negocio.nombre);
   const [tolerancia, setTolerancia] = useState(String(negocio.toleranciaInventarioPct));
   const [varios, setVarios] = useState(negocio.variosProductos ? 'si' : 'no');
+  const [giro, setGiro] = useState<Giro | ''>(negocio.giro ?? '');
   const { guardar, avisos } = useGuardar();
   return (
     <Pantalla titulo={t.config.negocio} volver>
       <Campo etiqueta={t.config.nombreNegocio} valor={nombre} onCambio={setNombre} maximo={60} />
       <p><span className="font-semibold">{t.config.moneda}:</span> {t.config.lempiras}</p>
+      <Opciones etiqueta={t.config.tipoNegocio} valor={giro} onCambio={setGiro}
+        opciones={GIROS.map((g) => ({ valor: g, texto: t.asistente.giros[g].nombre, icono: ICONO_GIRO[g] }))} />
+      <p className="text-sm text-slate-700 -mt-1">{t.config.tipoNegocioAyuda}</p>
       <h2 className="text-lg font-bold mt-2">{t.config.reglas}</h2>
       <CampoNumerico etiqueta={t.config.tolerancia} ayuda={t.config.toleranciaAyuda} decimales={1} valor={tolerancia} onCambio={setTolerancia} mostrar={(v) => `${Number(v) || 0} %`} />
       <Opciones etiqueta={t.config.variosProductos} valor={varios} onCambio={setVarios}
@@ -72,7 +79,7 @@ export function ConfigNegocio() {
       <Aviso tipo="info">{t.config.sinInventarioNoSeVende}</Aviso>
       {avisos}
       <Boton icono="ok" onClick={() => guardar(() => guardarNegocio(repo, usuario, {
-        ...negocio, nombre: nombre.trim(), toleranciaInventarioPct: Number(tolerancia) || 0, inventarioInsuficiente: 'bloquear', variosProductos: varios === 'si',
+        ...negocio, nombre: nombre.trim(), toleranciaInventarioPct: Number(tolerancia) || 0, inventarioInsuficiente: 'bloquear', variosProductos: varios === 'si', giro: giro || undefined,
       }))}>{t.comun.guardar}</Boton>
     </Pantalla>
   );
@@ -177,6 +184,40 @@ function Ubicacion({ valor, onCambio }: { valor?: { lat: number; lng: number }; 
   );
 }
 
+/** Ícono del producto: sugerido por el nombre, o el que elija el dueño. */
+function ElegirIcono({ producto, onCambio }: { producto: Producto; onCambio: (icono?: string) => void }) {
+  const { negocio } = useSesion();
+  const [abierto, setAbierto] = useState(false);
+  const actual = iconoDe(producto, negocio.giro);
+  const boton = (elegido: boolean) => `min-h-12 rounded-xl border-2 flex items-center justify-center
+    ${elegido ? 'bg-blue-700 border-blue-700 text-white' : 'relieve bg-superficie border-slate-400 text-slate-900'}`;
+  return (
+    <div>
+      <p className="font-semibold mb-1">{t.config.icono}</p>
+      <div className="flex items-center gap-3">
+        <span className="size-14 rounded-xl border-2 border-slate-400 flex items-center justify-center text-enlace">
+          <Icono nombre={actual} className="size-9" />
+        </span>
+        <span className="flex-1 text-slate-800">{t.iconos[actual]}{!producto.icono && ` · ${t.config.iconoAutomatico}`}</span>
+        <Boton variante="secundario" ancho={false} onClick={() => setAbierto(!abierto)}>{abierto ? t.config.listoIcono : t.config.cambiarIcono}</Boton>
+      </div>
+      <p className="text-sm text-slate-700 mt-1">{t.config.iconoAyuda}</p>
+      {abierto && (
+        <div className="grid grid-cols-5 gap-2 mt-2" role="group" aria-label={t.config.icono}>
+          <button type="button" aria-pressed={!producto.icono} onClick={() => onCambio(undefined)}
+            className={`${boton(!producto.icono)} col-span-5 font-semibold`}>{t.config.iconoAutomatico}</button>
+          {ICONOS_PRODUCTO.map((i) => (
+            <button key={i} type="button" aria-label={t.iconos[i]} aria-pressed={producto.icono === i} onClick={() => onCambio(i)}
+              className={boton(producto.icono === i)}>
+              <Icono nombre={i} className="size-7" />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function ConfigProductos() {
   const { negocio, usuario } = useSesion();
   const productos = useConsulta(async () => (await repo.listar('productos', { negocioId: negocio.id })).sort((a, b) => a.nombre.localeCompare(b.nombre)), [negocio.id]);
@@ -186,7 +227,7 @@ export function ConfigProductos() {
     <Pantalla titulo={t.config.productos} volver>
       <Boton icono="agregar" onClick={() => setEditar(nuevo())}>{t.config.nuevoProducto}</Boton>
       {productos?.map((p) => (
-        <ElementoLista key={p.id} titulo={p.nombre} detalle={t.venta.precioPor(formatearMonto(p.precio), unidadSingular(p.unidad))}
+        <ElementoLista key={p.id} icono={iconoDe(p, negocio.giro)} titulo={p.nombre} detalle={t.venta.precioPor(formatearMonto(p.precio), unidadSingular(p.unidad))}
           derecha={estado(p.activo)} onClick={() => setEditar(p)} />
       ))}
       {editar && <EditarProducto producto={editar} esNuevo={!productos?.some((p) => p.id === editar.id)} onCerrar={() => setEditar(undefined)}
@@ -218,6 +259,7 @@ function EditarProducto({ producto, esNuevo, onGuardar, onCerrar }: { producto: 
         ? <Selector<Unidad> etiqueta={t.config.unidad} valor={p.unidad} onCambio={(unidad) => { setP({ ...p, unidad }); setPres(pres.filter((x) => x.unidad !== unidad)); }}
             opciones={UNIDADES.map((u) => ({ valor: u, texto: unidadSingular(u) }))} />
         : <p><span className="font-semibold">{t.config.unidad}:</span> {unidadSingular(p.unidad)}</p>}
+      <ElegirIcono producto={p} onCambio={(icono) => setP({ ...p, icono })} />
       <Campo etiqueta={t.config.codigo} opcional ayuda={t.config.codigoAyuda} valor={p.codigo ?? ''} onCambio={(codigo) => setP({ ...p, codigo })} maximo={30} />
       <CampoNumerico etiqueta={t.config.precioVenta(unidadSingular(p.unidad))} decimales={2} valor={precio} onCambio={setPrecio} mostrar={(v) => formatearMonto(leerMonto(v) ?? 0)} />
       <Opciones etiqueta={t.config.llevaInventario} valor={p.servicio ? 'no' : 'si'} onCambio={(v) => setP({ ...p, servicio: v === 'no' })}

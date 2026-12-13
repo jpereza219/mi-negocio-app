@@ -10,3 +10,10 @@ export const URL_WEB = 'https://jpereza219.github.io/mi-negocio-app/';
 export const URL_APK = 'https://github.com/jpereza219/mi-negocio-app/releases/download/android-pruebas/mi-negocio.apk';
 /** Esquema para abrir la app instalada desde un enlace: cajaclara://unir/... */
 export const ESQUEMA_APP = 'cajaclara';
+
+/**
+ * Límites por plan, para cobrar más adelante. Sin número = sin límite (hoy la app es gratis).
+ * negocios: negocios propios (sin contar los de ejemplo) en un celular.
+ * vendedoresPorNegocio: vendedores activos en cada negocio.
+ */
+export const LIMITES: { negocios?: number; vendedoresPorNegocio?: number } = {};

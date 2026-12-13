@@ -7,8 +7,29 @@ export const TABLAS_ENVIADAS: TablaEnviada[] = [
   'negocios', 'usuarios', 'puntos', 'productos', 'cambiosDePrecio', 'clientes', 'compras', 'gastos', 'ventas', 'abonos', 'cierres', 'ajustes', 'adjuntos',
 ];
 
-/** Registros con la hora de su último cambio (`t`, milisegundos). Si dos celulares cambian el mismo registro, queda el más reciente. */
-export type Registros = { [K in TablaEnviada]?: { r: Tablas[K]; t: number }[] };
+/**
+ * Registros con la hora de su último cambio (`t`, milisegundos). Si dos celulares cambian el mismo registro, queda el más reciente.
+ * `b`: la versión que tenía el celular cuando lo cambió. Si es más vieja que la de quien lo recibe,
+ * los dos lo cambiaron sin enterarse y se avisa al dueño.
+ */
+export type Registros = { [K in TablaEnviada]?: { r: Tablas[K]; t: number; b?: number }[] };
+
+/** Registros que el dueño edita (los demás solo se agregan): en ellos se buscan cambios cruzados. */
+export const TABLAS_EDITABLES: TablaEnviada[] = ['negocios', 'usuarios', 'puntos', 'productos', 'clientes'];
+
+/** Aviso de un cambio hecho en este celular que quedó reemplazado por el de otro celular. Solo vive en este celular. */
+export interface AvisoDeCambio {
+  id: string;
+  negocioId: Id;
+  tabla: TablaEnviada;
+  registroId: Id;
+  nombre: string;
+  /** Precio que había puesto este celular y el que quedó (solo productos, si cambió). */
+  precioAntes?: number;
+  precioAhora?: number;
+  creadoEn: string;
+  visto?: boolean;
+}
 
 /** Estado de la conexión de un negocio en este celular. */
 export interface EstadoSinc {
@@ -51,7 +72,7 @@ export interface Mensaje {
   registros?: RegistrosEnTexto;
 }
 /** Igual que Registros, pero con las fotos convertidas a texto para poder enviarlas. */
-export type RegistrosEnTexto = { [K in TablaEnviada]?: { r: unknown; t: number }[] };
+export type RegistrosEnTexto = { [K in TablaEnviada]?: { r: unknown; t: number; b?: number }[] };
 
 /** Servidor puente: guarda mensajes cifrados por 7 días y los entrega en orden. No puede leerlos. */
 export interface Puente {

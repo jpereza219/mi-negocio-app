@@ -21,12 +21,12 @@ async function aTexto(registros: Registros): Promise<RegistrosEnTexto> {
   for (const n of TABLAS_ENVIADAS) {
     const lista = registros[n];
     if (!lista?.length) continue;
-    salida[n] = await Promise.all(lista.map(async ({ r, t }) => {
+    salida[n] = await Promise.all(lista.map(async ({ r, t, b }) => {
       const copia: Record<string, unknown> = { ...r };
       for (const [k, v] of Object.entries(copia)) {
         if (v instanceof Blob) copia[k] = { __foto: aBase64(new Uint8Array(await v.arrayBuffer())), tipo: v.type } satisfies Foto;
       }
-      return { r: copia, t };
+      return b === undefined ? { r: copia, t } : { r: copia, t, b };
     }));
   }
   return salida;
@@ -36,10 +36,10 @@ function deTexto(registros: RegistrosEnTexto): Registros {
   for (const n of TABLAS_ENVIADAS) {
     const lista = registros[n];
     if (!Array.isArray(lista)) continue;
-    salida[n] = lista.filter((x) => x && typeof x.t === 'number' && x.r && typeof (x.r as { id?: unknown }).id === 'string').map(({ r, t }) => {
+    salida[n] = lista.filter((x) => x && typeof x.t === 'number' && x.r && typeof (x.r as { id?: unknown }).id === 'string').map(({ r, t, b }) => {
       const copia: Record<string, unknown> = { ...(r as object) };
       for (const [k, v] of Object.entries(copia)) if (esFoto(v)) copia[k] = new Blob([deBase64(v.__foto)], { type: v.tipo });
-      return { r: copia, t };
+      return typeof b === 'number' ? { r: copia, t, b } : { r: copia, t };
     });
   }
   return salida as Registros;

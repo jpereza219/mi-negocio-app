@@ -9,6 +9,7 @@ import { mensajeDeError } from '../formato';
 import { Asistente } from './Asistente';
 import { Unirse } from './Celulares';
 import { usuarioFijo } from '../../sinc/automatico';
+import { ICONO_GIRO } from '../giro';
 
 type Paso = { tipo: 'inicio' } | { tipo: 'unirse'; codigo?: string } | { tipo: 'nuevo'; archivo?: boolean } | { tipo: 'usuarios'; negocio: Negocio } | { tipo: 'pin'; negocio: Negocio; usuario: Usuario };
 
@@ -58,7 +59,7 @@ export function Entrada({ onEntrar }: { onEntrar: (u: Usuario) => void }) {
           <>
             <h2 className="text-xl font-bold">{t.entrada.elegirNegocio}</h2>
             {negocios.map((n) => (
-              <ElementoLista key={n.id} icono="tienda" titulo={n.nombre} onClick={() => setPaso({ tipo: 'usuarios', negocio: n })} />
+              <ElementoLista key={n.id} icono={n.giro ? ICONO_GIRO[n.giro] : 'tienda'} titulo={n.nombre} onClick={() => setPaso({ tipo: 'usuarios', negocio: n })} />
             ))}
             <Boton variante="secundario" icono="agregar" onClick={() => setPaso({ tipo: 'nuevo' })}>{t.entrada.otroNegocio}</Boton>
             <Boton variante="secundario" icono="celular" onClick={() => setPaso({ tipo: 'unirse' })}>{t.celulares.unirse}</Boton>

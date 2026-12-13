@@ -131,6 +131,37 @@ describe('conexión entre celulares', () => {
     expect(await vendedor.aplicar(negocio.id, { productos: [{ r: { ...gasolina, precio: 1 }, t: 5 }] })).toBe(0);
     expect((await vendedor.obtener('productos', gasolina.id))?.precio).toBe(3350);
   });
+  it('si dos celulares cambian el mismo precio sin enterarse, avisa en el que perdió su cambio', async () => {
+    const espera = () => new Promise((r) => setTimeout(r, 5));
+    // El segundo celular del dueño es el mismo usuario dueño en otro teléfono.
+    await guardarProducto(dueno, usuarioDueno, { ...gasolina, precio: 3300 });
+    await espera();
+    await guardarProducto(vendedor, usuarioDueno, { ...gasolina, precio: 3400 });
+    await sincronizar(dueno, puente, negocio.id);
+    await sincronizar(vendedor, puente, negocio.id);
+    await sincronizar(dueno, puente, negocio.id);
+    expect((await dueno.obtener('productos', gasolina.id))?.precio).toBe(3400);
+    expect((await vendedor.obtener('productos', gasolina.id))?.precio).toBe(3400);
+    const avisos = await dueno.avisosDeCambios(negocio.id);
+    expect(avisos).toHaveLength(1);
+    expect(avisos[0]).toMatchObject({ tabla: 'productos', nombre: 'Gasolina', precioAntes: 3300, precioAhora: 3400 });
+    expect(await vendedor.avisosDeCambios(negocio.id)).toHaveLength(0);
+    await dueno.marcarAvisosVistos(avisos.map((x) => x.id));
+    expect(await dueno.avisosDeCambios(negocio.id)).toHaveLength(0);
+  });
+
+  it('cambios uno después del otro no son un cambio cruzado', async () => {
+    await guardarProducto(dueno, usuarioDueno, { ...gasolina, precio: 3300 });
+    await sincronizar(dueno, puente, negocio.id);
+    await sincronizar(vendedor, puente, negocio.id);
+    await guardarProducto(vendedor, usuarioDueno, { ...gasolina, precio: 3400 });
+    await sincronizar(vendedor, puente, negocio.id);
+    await sincronizar(dueno, puente, negocio.id);
+    expect((await dueno.obtener('productos', gasolina.id))?.precio).toBe(3400);
+    expect(await dueno.avisosDeCambios(negocio.id)).toHaveLength(0);
+    expect(await vendedor.avisosDeCambios(negocio.id)).toHaveLength(0);
+  });
+
   it('un servicio vendido en otro celular no crea inventario', async () => {
     const lavado: Producto = { ...gasolina, id: crypto.randomUUID(), nombre: 'Lavado', unidad: 'servicio', precio: 10000, presentaciones: [], servicio: true };
     await guardarProducto(dueno, usuarioDueno, lavado);

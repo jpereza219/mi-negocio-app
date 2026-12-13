@@ -21,6 +21,10 @@ export const FORMAS_PAGO: FormaPago[] = ['efectivo', 'transferencia', 'tarjeta',
 
 export type Rol = 'dueno' | 'vendedor';
 
+/** Tipo de negocio: prepara los productos y adapta palabras, color e íconos de la app. */
+export type Giro = 'combustible' | 'agua' | 'gas' | 'mototaxi' | 'repuestos' | 'perfumes' | 'tienda';
+export const GIROS: Giro[] = ['combustible', 'agua', 'gas', 'mototaxi', 'repuestos', 'perfumes', 'tienda'];
+
 export interface DatosTransferencia {
   banco: string;
   tipoCuenta: string;
@@ -33,6 +37,8 @@ export interface Negocio {
   id: Id;
   nombre: string;
   moneda: 'HNL';
+  /** Tipo de negocio. Los negocios creados antes de la versión 0.1.8 no lo tienen. */
+  giro?: Giro;
   toleranciaInventarioPct: number;
   /** Ya no se usa: desde la versión 0.2 nunca se vende más de lo que hay en inventario. */
   inventarioInsuficiente: 'avisar' | 'bloquear';
@@ -90,6 +96,8 @@ export interface Producto {
   servicio?: boolean;
   /** Código o referencia para buscarlo (repuestos). */
   codigo?: string;
+  /** Ícono elegido. Sin él, se sugiere uno por el nombre. */
+  icono?: string;
   activo: boolean;
   creadoEn: string;
 }

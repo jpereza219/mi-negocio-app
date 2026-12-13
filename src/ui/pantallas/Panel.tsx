@@ -11,7 +11,7 @@ import { ventasPorDia, ventasPorPunto, ventasPorVendedor, type Grupo } from '../
 import type { Existencia, Producto } from '../../dominio/tipos';
 import { useSesion } from '../../sesion/Sesion';
 import { t } from '../../textos/es';
-import { Aviso, Boton, Campo, CampoNumerico, Dialogo, Etiqueta, Fila, Opciones, Pantalla, Selector, Tarjeta, Titulo } from '../componentes';
+import { Aviso, AvisosDeCambios, Boton, Campo, CampoNumerico, Dialogo, Etiqueta, Fila, Opciones, Pantalla, Selector, Tarjeta, Titulo } from '../componentes';
 import { GraficoDeBarras } from '../componentes/GraficoDeBarras';
 import { compartir, csvDeCierres, csvDeCompras, csvDeVentas, descargarBinario, descargarCsv, textoDeResumen } from '../exportar';
 import { crearInformePdf } from '../informePdf';
@@ -81,6 +81,7 @@ export function Panel() {
 
   return (
     <Pantalla titulo={t.panel.titulo}>
+      <AvisosDeCambios />
       <Opciones etiqueta={t.panel.periodo} valor={periodo} onCambio={setPeriodo} opciones={[
         { valor: 'hoy', texto: t.panel.hoy }, { valor: 'semana', texto: t.panel.semana },
         { valor: 'mes', texto: t.panel.mes }, { valor: 'rango', texto: t.panel.rango },

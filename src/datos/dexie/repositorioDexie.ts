@@ -1,7 +1,7 @@
 import Dexie from 'dexie';
 import type { Filtro, Lote, Repositorio, Tabla, Tablas } from '../repositorio';
 import { recalcularExistencias } from '../../dominio/existencias';
-import { TABLAS_ENVIADAS, type AlmacenDeSinc, type EstadoSinc, type Pendiente, type Registros, type TablaEnviada } from '../../sinc/tipos';
+import { TABLAS_EDITABLES, TABLAS_ENVIADAS, type AlmacenDeSinc, type AvisoDeCambio, type EstadoSinc, type Pendiente, type Registros, type TablaEnviada } from '../../sinc/tipos';
 import type { BaseDeDatos } from './bd';
 
 const TABLAS_CON_DIA = new Set<string>(['compras', 'gastos', 'ventas', 'abonos', 'cierres', 'ajustes']);
@@ -57,8 +57,12 @@ export class RepositorioDexie implements Repositorio, AlmacenDeSinc {
       }
       for (const [negocioId, registros] of porNegocio) {
         if (!(await this.bd.sinc.get(negocioId))) continue;
+        // Cada cambio lleva la versión que este celular conocía (b), para notar cambios cruzados.
+        const enviados = TABLAS_ENVIADAS.flatMap((n) => (registros[n] ?? []).map((x) => ({ n, x: x as { r: { id: string }; t: number; b?: number } })));
+        const previas = await this.bd.versiones.bulkGet(enviados.map(({ n, x }) => clave(n, x.r.id)));
+        enviados.forEach(({ x }, i) => { x.b = previas[i]?.t ?? 0; });
         await this.bd.cola.add({ negocioId, t, registros });
-        await this.bd.versiones.bulkPut(TABLAS_ENVIADAS.flatMap((n) => (registros[n] ?? []).map((x) => ({ clave: clave(n, x.r.id), negocioId, t }))));
+        await this.bd.versiones.bulkPut(enviados.map(({ n, x }) => ({ clave: clave(n, x.r.id), negocioId, t, aqui: true })));
         encolado = true;
       }
     });
@@ -79,7 +83,8 @@ export class RepositorioDexie implements Repositorio, AlmacenDeSinc {
     if (!nombres.length) return 0;
     let cambiados = 0;
     const tablas = [...new Set<Tabla>([...nombres, ...MOVIMIENTOS, 'existencias', 'productos'])].map((n) => this.bd.table(n));
-    await this.bd.transaction('rw', [...tablas, this.bd.versiones], async () => {
+    const avisos: AvisoDeCambio[] = [];
+    await this.bd.transaction('rw', [...tablas, this.bd.versiones, this.bd.avisos], async () => {
       for (const n of nombres) {
         const entrantes = registros[n]!.filter((x) => (n === 'negocios' ? x.r.id : (x.r as { negocioId: string }).negocioId) === negocioId);
         const ids = entrantes.map((x) => x.r.id);
@@ -87,6 +92,22 @@ export class RepositorioDexie implements Repositorio, AlmacenDeSinc {
         // Entra lo que no existe aquí o lo que cambió después que la copia de este celular.
         const nuevos = entrantes.filter((x, i) => !locales[i] || x.t > (versiones[i]?.t ?? 0));
         if (!nuevos.length) continue;
+        if (TABLAS_EDITABLES.includes(n)) {
+          entrantes.forEach((x, i) => {
+            const local = locales[i] as Record<string, unknown> | undefined;
+            const v = versiones[i];
+            // Cambio cruzado: este celular lo cambió después de la versión que conocía el otro, y gana el otro.
+            if (!local || !v?.aqui || x.b === undefined || v.t <= x.b || x.t <= v.t) return;
+            if (JSON.stringify(local) === JSON.stringify(x.r)) return;
+            const otro = x.r as unknown as Record<string, unknown>;
+            const precio = n === 'productos' && local.precio !== otro.precio;
+            avisos.push({
+              id: `${n}|${x.r.id}|${x.t}`, negocioId, tabla: n, registroId: x.r.id, nombre: String(otro.nombre ?? local.nombre ?? ''),
+              precioAntes: precio ? Number(local.precio) : undefined, precioAhora: precio ? Number(otro.precio) : undefined,
+              creadoEn: new Date().toISOString(),
+            });
+          });
+        }
         await this.bd.table(n).bulkPut(nuevos.map((x) => x.r));
         await this.bd.versiones.bulkPut(nuevos.map((x) => ({ clave: clave(n, x.r.id), negocioId, t: x.t })));
         cambiados += nuevos.length;
@@ -96,8 +117,18 @@ export class RepositorioDexie implements Repositorio, AlmacenDeSinc {
         const servicios = new Set((await this.bd.productos.where('negocioId').equals(negocioId).toArray()).filter((p) => p.servicio).map((p) => p.id));
         await this.bd.existencias.bulkPut(recalcularExistencias(negocioId, compras, ventas, ajustes, servicios));
       }
+      if (avisos.length) await this.bd.avisos.bulkPut(avisos);
     });
     return cambiados;
+  }
+
+  /** Cambios de este celular que quedaron reemplazados por los de otro, sin ver todavía. */
+  async avisosDeCambios(negocioId: string): Promise<AvisoDeCambio[]> {
+    return (await this.bd.avisos.where('negocioId').equals(negocioId).toArray()).filter((a) => !a.visto)
+      .sort((a, b) => a.creadoEn.localeCompare(b.creadoEn));
+  }
+  async marcarAvisosVistos(ids: string[]) {
+    await this.bd.avisos.bulkUpdate(ids.map((id) => ({ key: id, changes: { visto: true } })));
   }
 
   async todo(negocioId: string): Promise<Registros> {

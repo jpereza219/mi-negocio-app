@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type Rea
 import { repo } from '../../datos';
 import { filtrarSugerencias } from '../../dominio/sugerencias';
 import { reducirImagen } from '../imagen';
+import { useEspacioBajo } from '../espacio';
 import { vibrar } from '../vibrar';
 import { t } from '../../textos/es';
 import { Icono, type NombreIcono } from './Icono';
@@ -183,7 +184,8 @@ export function Opciones<T extends string>({ etiqueta, valor, onCambio, opciones
             <button key={o.valor} type="button" aria-pressed={elegida} onClick={() => onCambio(o.valor)}
               className={`min-h-12 py-1.5 rounded-xl border-2 font-semibold flex items-center justify-center gap-1 text-center leading-tight ${columnas === 3 ? 'px-1 text-[0.85rem]' : 'px-2'}
                 ${elegida ? 'bg-blue-700 border-blue-700 text-white' : 'relieve bg-superficie border-slate-400 text-slate-900'}`}>
-              {elegida ? <Icono nombre="ok" className="size-5" /> : o.icono && <Icono nombre={o.icono} className="size-5" />}
+              {elegida && <Icono nombre="ok" className="size-5" />}
+              {o.icono && <Icono nombre={o.icono} className="size-5" />}
               <span className="min-w-0 break-words">{o.texto}</span>
             </button>
           );
@@ -228,6 +230,7 @@ export function Etiqueta({ tono, icono, children }: { tono: 'verde' | 'rojo' | '
 export function CampoFoto({ etiqueta, archivo, onCambio }: { etiqueta: string; archivo?: Blob; onCambio: (b?: Blob) => void }) {
   const id = useId();
   const url = useUrlDeBlob(archivo);
+  const espacioBajo = useEspacioBajo();
   const clase = `relieve flex-1 min-h-12 px-2 rounded-xl border-2 border-slate-400 bg-superficie font-semibold leading-tight text-center
     flex items-center justify-center gap-2 cursor-pointer has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-amber-500`;
   const alElegir = (e: React.ChangeEvent<HTMLInputElement>) => { const f = e.target.files?.[0]; if (f) void reducirImagen(f).then(onCambio); e.target.value = ''; };
@@ -235,6 +238,7 @@ export function CampoFoto({ etiqueta, archivo, onCambio }: { etiqueta: string; a
     <div>
       <p className="font-semibold mb-1">{etiqueta} <span className="font-normal text-slate-600">({t.comun.opcional})</span></p>
       {url && <img src={url} alt={etiqueta} className="max-h-40 rounded-xl border border-slate-300 mb-2" />}
+      {espacioBajo && !archivo ? <Aviso tipo="info">{t.comun.fotoSinEspacio}</Aviso> : (
       <div className="flex gap-2">
         <label htmlFor={`${id}-c`} className={clase}>
           <Icono nombre="foto" />{t.comun.tomarFoto}
@@ -245,6 +249,7 @@ export function CampoFoto({ etiqueta, archivo, onCambio }: { etiqueta: string; a
           <input id={`${id}-g`} type="file" accept="image/*" className="sr-only" onChange={alElegir} />
         </label>
       </div>
+      )}
       {archivo && <Boton variante="plano" ancho={false} className="px-0" onClick={() => onCambio(undefined)}>{t.comun.quitarFoto}</Boton>}
     </div>
   );

@@ -3,12 +3,14 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import { useSesion } from '../../sesion/Sesion';
 import { t } from '../../textos/es';
 import { Icono, type NombreIcono } from './Icono';
+import { useEspacio } from '../espacio';
+import { Aviso } from './base';
 
 export function Encabezado({ titulo, volver, derecha }: { titulo: string; volver?: boolean | (() => void); derecha?: ReactNode }) {
   const navegar = useNavigate();
   useEffect(() => { document.title = titulo === t.app ? t.app : `${titulo} · ${t.app}`; }, [titulo]);
   return (
-    <header className="bg-blue-800 text-white sticky top-0 z-10 seguro-arriba">
+    <header className="bg-acento text-white sticky top-0 z-10 seguro-arriba">
       <div className="px-2 min-h-14 flex items-center gap-1">
       {volver && (
         <button type="button" onClick={typeof volver === 'function' ? volver : () => navegar(-1)}
@@ -58,6 +60,13 @@ export function BarraInferior() {
   );
 }
 
+/** Aviso amarillo cuando queda poco espacio en el celular. */
+export function AvisoDeEspacio() {
+  const { bajo, sinEspacio } = useEspacio();
+  if (!bajo) return null;
+  return <Aviso tipo={sinEspacio ? 'error' : 'alerta'}>{sinEspacio ? t.comun.sinEspacio : t.comun.espacioBajo}</Aviso>;
+}
+
 /** Estructura común de una pantalla: encabezado, contenido y barra inferior. */
 export function Pantalla({ titulo, volver, derecha, children, sinBarra }: {
   titulo: string; volver?: boolean | (() => void); derecha?: ReactNode; children: ReactNode; sinBarra?: boolean;
@@ -65,7 +74,10 @@ export function Pantalla({ titulo, volver, derecha, children, sinBarra }: {
   return (
     <div className="min-h-dvh max-w-md mx-auto flex flex-col">
       <Encabezado titulo={titulo} volver={volver} derecha={derecha} />
-      <main className={`flex-1 p-3 flex flex-col gap-3 ${sinBarra ? 'pb-6' : 'seguro-contenido'}`}>{children}</main>
+      <main className={`flex-1 p-3 flex flex-col gap-3 ${sinBarra ? 'pb-6' : 'seguro-contenido'}`}>
+        <AvisoDeEspacio />
+        {children}
+      </main>
       {!sinBarra && <BarraInferior />}
     </div>
   );

@@ -1,6 +1,7 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
 import { repo, useConsulta } from '../datos';
 import type { Id, Negocio, Punto, Usuario } from '../dominio/tipos';
+import { aplicarGiro } from '../ui/giro';
 
 export interface Sesion {
   negocio: Negocio;
@@ -55,6 +56,8 @@ export function ProveedorDeSesion({ entrada, children }: { entrada: (entrar: (u:
   }, [datos, puntoId]);
 
   if (usuarioId && datos === undefined) return null; // cargando
+  // Palabras y color del negocio: se fijan antes de dibujar las pantallas.
+  aplicarGiro(sesion?.negocio.giro);
   if (!sesion) return <>{entrada(entrar)}</>;
   return <Contexto.Provider value={sesion}>{children}</Contexto.Provider>;
 }

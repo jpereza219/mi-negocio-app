@@ -1,6 +1,7 @@
 /** Ayudas para escribir menos: valores usados antes y valores frecuentes. */
 
-const normal = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+/** Sin tildes, en minúsculas y sin espacios a los lados: para comparar lo que se escribe. */
+export const normal = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
 /**
  * Textos usados antes, sin repetidos (sin distinguir mayúsculas ni tildes).

@@ -12,6 +12,8 @@ import { useSesion } from '../../sesion/Sesion';
 import { t } from '../../textos/es';
 import { Aviso, Boton, Campo, CampoFoto, CampoNumerico, Confirmacion, Fila, ImagenAdjunta, Opciones, Pantalla, Selector } from '../componentes';
 import { cant, mensajeDeError, unidadSingular } from '../formato';
+import { iconoDe } from '../iconoProducto';
+import { normal } from '../../dominio/sugerencias';
 
 export function Compras() {
   const { negocio } = useSesion();
@@ -67,6 +69,7 @@ export function NuevaCompra() {
   const [dia, setDia] = useState(hoy());
   const [puntoId, setPuntoId] = useState(punto?.id ?? '');
   const [productoId, setProductoId] = useState('');
+  const [buscar, setBuscar] = useState('');
   const [unidad, setUnidad] = useState<Unidad>();
   const [cantidad, setCantidad] = useState('');
   const [costo, setCosto] = useState('');
@@ -78,7 +81,9 @@ export function NuevaCompra() {
   const [ocupado, setOcupado] = useState(false);
 
   if (!datos) return <Pantalla titulo={t.compras.nueva} volver>{null}</Pantalla>;
-  const producto = datos.productos.find((p) => p.id === productoId) ?? datos.productos[0];
+  // Sin elegir, se propone lo último que se compró.
+  const producto = datos.productos.find((p) => p.id === productoId)
+    ?? datos.productos.find((p) => p.id === datos.compras[0]?.productoId) ?? datos.productos[0];
   if (!producto) return <Pantalla titulo={t.compras.nueva} volver><Aviso tipo="info">{t.venta.sinProductos}</Aviso></Pantalla>;
 
   const presentacion = producto.presentaciones.find((p) => p.unidad === unidad);
@@ -117,11 +122,25 @@ export function NuevaCompra() {
     } catch (e) { setError(mensajeDeError(e)); setOcupado(false); }
   };
 
+  // Con muchos productos (repuestos, perfumes) se busca por nombre o código; sin buscar, primero los comprados hace poco.
+  const muchos = datos.productos.length > 6;
+  const b = normal(buscar.trim());
+  const recientes = [...new Set(datos.compras.map((c) => c.productoId))];
+  const puesto = (id: string) => { const i = recientes.indexOf(id); return i < 0 ? recientes.length : i; };
+  const mostrados = !muchos ? datos.productos : [
+    ...(b ? [] : [producto]),
+    ...datos.productos
+      .filter((p) => !b || normal(p.nombre).includes(b) || (p.codigo && normal(p.codigo).includes(b)))
+      .sort((x, y) => (b ? 0 : puesto(x.id) - puesto(y.id))),
+  ].filter((p, i, xs) => xs.findIndex((x) => x.id === p.id) === i).slice(0, 6);
+
   return (
     <Pantalla titulo={t.compras.nueva} volver>
-      {datos.productos.length > 1 && (
-        <Opciones etiqueta={t.comun.producto} valor={producto.id} columnas={datos.productos.length > 2 ? 1 : 2}
-          onCambio={(id) => { setProductoId(id); setUnidad(undefined); }} opciones={datos.productos.map((p) => ({ valor: p.id, texto: p.nombre }))} />
+      {muchos && <Campo etiqueta={t.venta.buscarProducto} valor={buscar} onCambio={setBuscar} maximo={40} />}
+      {muchos && mostrados.length === 0 && <p className="text-slate-700">{t.venta.sinResultados}</p>}
+      {datos.productos.length > 1 && mostrados.length > 0 && (
+        <Opciones etiqueta={t.comun.producto} valor={producto.id} columnas={mostrados.length > 2 ? 1 : 2}
+          onCambio={(id) => { setProductoId(id); setUnidad(undefined); }} opciones={mostrados.map((p) => ({ valor: p.id, texto: p.nombre, icono: iconoDe(p, negocio.giro) }))} />
       )}
       {ultima && (
         <Boton variante="secundario" icono="repetir" onClick={repetir}>

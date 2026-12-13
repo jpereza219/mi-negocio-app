@@ -6,7 +6,7 @@ import { diferenciaDeInventario } from '../../dominio/inventario';
 import { diaDe, fechaDe, sumarDias } from '../../dominio/periodos';
 import { cantidadPorMonto, totalPorCantidad } from '../../dominio/precio';
 import {
-  idExistencia, type Abono, type Ajuste, type Cierre, type Cliente, type Compra, type Dia, type Existencia, type FormaPago, type Gasto,
+  type Giro, idExistencia, type Abono, type Ajuste, type Cierre, type Cliente, type Compra, type Dia, type Existencia, type FormaPago, type Gasto,
   type Negocio, type Producto, type Punto, type Unidad, type Usuario, type Venta,
 } from '../../dominio/tipos';
 import type { Lote } from '../repositorio';
@@ -186,13 +186,13 @@ function faltaNormal(r: ReturnType<typeof azar>): number {
   return r.uno([500, 1000, 1500, 2000, -500, -1000]);
 }
 
-function negocioBase(nombre: string, creadoEn: string, transferencia: Negocio['transferencia']): Negocio {
-  return { id: crypto.randomUUID(), nombre, moneda: 'HNL', toleranciaInventarioPct: 1, inventarioInsuficiente: 'bloquear', transferencia, esEjemplo: true, creadoEn };
+function negocioBase(nombre: string, creadoEn: string, transferencia: Negocio['transferencia'], giro: Giro): Negocio {
+  return { id: crypto.randomUUID(), nombre, giro, moneda: 'HNL', toleranciaInventarioPct: 1, inventarioInsuficiente: 'bloquear', transferencia, esEjemplo: true, creadoEn };
 }
 
 function combustible(hoy: Dia, r: ReturnType<typeof azar>): Lote {
   const inicio = fechaDe(sumarDias(hoy, -DIAS)).toISOString();
-  const negocio = negocioBase('Combustible La Esperanza (ejemplo)', inicio, { banco: 'Banco de ejemplo', tipoCuenta: 'Ahorro', numeroCuenta: '0000-0000-0000', titular: 'Carlos Mejía' });
+  const negocio = negocioBase('Combustible La Esperanza (ejemplo)', inicio, { banco: 'Banco de ejemplo', tipoCuenta: 'Ahorro', numeroCuenta: '0000-0000-0000', titular: 'Carlos Mejía' }, 'combustible');
   const s = new Simulador(negocio, r);
   const casa = s.punto('Casa', 'fijo', 50000);
   const dueno = s.usuario('Carlos Mejía', 'dueno', undefined, '9900-0001');
@@ -244,7 +244,7 @@ function anular(s: Simulador, punto: Punto, producto: Producto, venta: Venta, qu
 
 function agua(hoy: Dia, r: ReturnType<typeof azar>): Lote {
   const inicio = fechaDe(sumarDias(hoy, -DIAS)).toISOString();
-  const negocio = negocioBase('Agua Los Pinos (ejemplo)', inicio, { banco: 'Banco de ejemplo', tipoCuenta: 'Cheques', numeroCuenta: '1111-1111-1111', titular: 'Rosa Hernández' });
+  const negocio = negocioBase('Agua Los Pinos (ejemplo)', inicio, { banco: 'Banco de ejemplo', tipoCuenta: 'Cheques', numeroCuenta: '1111-1111-1111', titular: 'Rosa Hernández' }, 'agua');
   const s = new Simulador(negocio, r);
   const pipas = [s.punto('Pipa 1', 'movil', 30000), s.punto('Pipa 2', 'movil', 30000)];
   const duena = s.usuario('Rosa Hernández', 'dueno', undefined, '9700-0001');
@@ -292,7 +292,7 @@ function agua(hoy: Dia, r: ReturnType<typeof azar>): Lote {
 /** Mototaxis: cada mototaxi es un punto móvil; se venden viajes (servicios, sin inventario). */
 function mototaxis(hoy: Dia, r: ReturnType<typeof azar>): Lote {
   const inicio = fechaDe(sumarDias(hoy, -DIAS)).toISOString();
-  const negocio = negocioBase('Mototaxis El Sitio (ejemplo)', inicio, undefined);
+  const negocio = negocioBase('Mototaxis El Sitio (ejemplo)', inicio, undefined, 'mototaxi');
   const s = new Simulador(negocio, r);
   const motos = [s.punto('Mototaxi 1', 'movil', 20000), s.punto('Mototaxi 2', 'movil', 20000)];
   const dueno = s.usuario('Óscar Zelaya', 'dueno', undefined, '9500-0001');
@@ -330,7 +330,7 @@ function mototaxis(hoy: Dia, r: ReturnType<typeof azar>): Lote {
 type Articulo = [nombre: string, codigo: string, precio: number, costo: number, inicial: number];
 
 interface Tienda {
-  nombre: string; punto: string; dueno: [string, string]; vendedor: [string, string]; unidad: Unidad;
+  nombre: string; giro: Giro; punto: string; dueno: [string, string]; vendedor: [string, string]; unidad: Unidad;
   articulos: Articulo[]; servicios: [string, number][]; proveedores: string[]; clientes: [string, string][];
   gastos: [concepto: string, monto: number, cadaDias: number][]; ventasPorDia: [number, number]; banco: string;
 }
@@ -339,7 +339,7 @@ interface Tienda {
 function tienda(hoy: Dia, r: ReturnType<typeof azar>, d: Tienda): Lote {
   const inicio = fechaDe(sumarDias(hoy, -DIAS)).toISOString();
   const negocio: Negocio = {
-    ...negocioBase(d.nombre, inicio, { banco: 'Banco de ejemplo', tipoCuenta: 'Ahorro', numeroCuenta: d.banco, titular: d.dueno[0] }), variosProductos: true,
+    ...negocioBase(d.nombre, inicio, { banco: 'Banco de ejemplo', tipoCuenta: 'Ahorro', numeroCuenta: d.banco, titular: d.dueno[0] }, d.giro), variosProductos: true,
   };
   const s = new Simulador(negocio, r);
   const local = s.punto(d.punto, 'fijo', 100000);
@@ -392,7 +392,7 @@ function tienda(hoy: Dia, r: ReturnType<typeof azar>, d: Tienda): Lote {
 }
 
 const perfumes = (hoy: Dia, r: ReturnType<typeof azar>) => tienda(hoy, r, {
-  nombre: 'Perfumería Aroma (ejemplo)', punto: 'Tienda centro', unidad: 'frasco', banco: '2222-2222-2222',
+  nombre: 'Perfumería Aroma (ejemplo)', giro: 'perfumes', punto: 'Tienda centro', unidad: 'frasco', banco: '2222-2222-2222',
   dueno: ['Daniela Fúnez', '9300-0001'], vendedor: ['Sofía Matute', '9300-0002'],
   articulos: [
     ['Perfume Brisa Marina 100 ml', 'PF-101', 85000, 52000, 10], ['Perfume Noche Elegante 100 ml', 'PF-102', 120000, 76000, 8],
@@ -407,7 +407,7 @@ const perfumes = (hoy: Dia, r: ReturnType<typeof azar>) => tienda(hoy, r, {
 });
 
 const repuestosCarro = (hoy: Dia, r: ReturnType<typeof azar>) => tienda(hoy, r, {
-  nombre: 'Repuestos El Motor (ejemplo)', punto: 'Local', unidad: 'unidad', banco: '3333-3333-3333',
+  nombre: 'Repuestos El Motor (ejemplo)', giro: 'repuestos', punto: 'Local', unidad: 'unidad', banco: '3333-3333-3333',
   dueno: ['Roberto Cálix', '9200-0001'], vendedor: ['Andrés Lagos', '9200-0002'],
   articulos: [
     ['Filtro de aceite Toyota', '90915-YZZD2', 18000, 11000, 12], ['Filtro de aceite Nissan', '15208-65F0E', 17000, 10500, 10],
@@ -427,7 +427,7 @@ const repuestosCarro = (hoy: Dia, r: ReturnType<typeof azar>) => tienda(hoy, r, 
 });
 
 const repuestosMoto = (hoy: Dia, r: ReturnType<typeof azar>) => tienda(hoy, r, {
-  nombre: 'MotoRepuestos Don Beto (ejemplo)', punto: 'Taller', unidad: 'unidad', banco: '4444-4444-4444',
+  nombre: 'MotoRepuestos Don Beto (ejemplo)', giro: 'repuestos', punto: 'Taller', unidad: 'unidad', banco: '4444-4444-4444',
   dueno: ['Alberto Rivera', '9100-0001'], vendedor: ['Josué Ramos', '9100-0002'],
   articulos: [
     ['Kit de arrastre (cadena y piñones)', 'KA-428', 65000, 42000, 8], ['Llanta 3.00-18', 'LL-30018', 75000, 50000, 6],

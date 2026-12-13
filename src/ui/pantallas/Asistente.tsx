@@ -6,14 +6,14 @@ import { formatearMonto, leerMonto, montoATexto } from '../../dominio/dinero';
 import { BASE_DE_GIRO, GIROS, type DatosIniciales, type Giro } from '../../dominio/inicio';
 import { UNIDADES, type Presentacion, type Unidad, type Usuario } from '../../dominio/tipos';
 import { t } from '../../textos/es';
-import { Aviso, Boton, Campo, CampoNumerico, ElementoLista, Encabezado, Fila, Icono, Opciones, Selector, Tarjeta, type NombreIcono } from '../componentes';
+import { Aviso, Boton, Campo, CampoNumerico, ElementoLista, Encabezado, Fila, Icono, Opciones, Selector, Tarjeta } from '../componentes';
 import { descargarArchivo } from '../exportar';
+import { aplicarGiro, ICONO_GIRO } from '../giro';
 import { cant, mensajeDeError, unidadSingular } from '../formato';
 
 const A = t.asistente;
 type Paso = 'archivo' | 'giro' | 'negocio' | 'puntos' | 'productos' | 'vendedores' | 'resumen';
 const PASOS: Paso[] = ['giro', 'negocio', 'puntos', 'productos', 'vendedores', 'resumen'];
-const ICONOS: Record<Giro, NombreIcono> = { combustible: 'gota', agua: 'gota', gas: 'inventario', mototaxi: 'venta', repuestos: 'config', perfumes: 'gota', tienda: 'tienda' };
 
 /** Lo que se escribe en el asistente: los números van como texto hasta el final. */
 interface ProductoForm { nombre: string; unidad: Unidad; precio: string; inventario: string; costo: string; presentaciones: Presentacion[]; servicio?: boolean }
@@ -67,6 +67,7 @@ export function Asistente({ onListo, onSalir, desdeArchivo }: { onListo: (u: Usu
   const [paso, setPaso] = useState<Paso>(desdeArchivo ? 'archivo' : 'giro');
   const [f, setF] = useState<Form>(VACIO);
   const [giro, setGiro] = useState<Giro>();
+  aplicarGiro(giro); // "chofer" y "pipa" desde que se elige el tipo de negocio
   const [error, setError] = useState('');
   const [aviso, setAviso] = useState('');
   const [erroresArchivo, setErroresArchivo] = useState<string[]>([]);
@@ -112,7 +113,7 @@ export function Asistente({ onListo, onSalir, desdeArchivo }: { onListo: (u: Usu
       const falta = faltaEn(p, f);
       if (falta) { setOcupado(false); ir(p); return setError(falta); }
     }
-    try { onListo((await crearNegocioCompleto(repo, aDatos(f), A.notaInventario)).dueno); } catch (e) { setError(mensajeDeError(e)); setOcupado(false); }
+    try { onListo((await crearNegocioCompleto(repo, { ...aDatos(f), giro }, A.notaInventario)).dueno); } catch (e) { setError(mensajeDeError(e)); setOcupado(false); }
   };
 
   const punto = (k: number, cambio: Partial<Form['puntos'][number]>) => setF({ ...f, puntos: f.puntos.map((p, j) => (j === k ? { ...p, ...cambio } : p)) });
@@ -164,7 +165,7 @@ export function Asistente({ onListo, onSalir, desdeArchivo }: { onListo: (u: Usu
             <h2 className="text-2xl font-bold">{A.giroTitulo}</h2>
             <p className="text-slate-700">{A.giroAyuda}</p>
             {GIROS.map((g) => (
-              <ElementoLista key={g} icono={ICONOS[g]} titulo={A.giros[g].nombre} detalle={A.giros[g].detalle} onClick={() => elegirGiro(g)} />
+              <ElementoLista key={g} icono={ICONO_GIRO[g]} titulo={A.giros[g].nombre} detalle={A.giros[g].detalle} onClick={() => elegirGiro(g)} />
             ))}
             <Boton variante="plano" icono="archivo" onClick={() => ir('archivo')}>{t.entrada.desdeArchivo}</Boton>
           </>

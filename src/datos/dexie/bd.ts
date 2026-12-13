@@ -1,12 +1,14 @@
 import Dexie, { type Table } from 'dexie';
 import type { Tabla, Tablas } from '../repositorio';
-import type { EstadoSinc, Pendiente } from '../../sinc/tipos';
+import type { AvisoDeCambio, EstadoSinc, Pendiente } from '../../sinc/tipos';
 
 export type BaseDeDatos = Dexie & { [K in Tabla]: Table<Tablas[K], string> } & {
   /** Conexión con otros celulares: estado por negocio, cambios por enviar y hora del último cambio de cada registro. */
   sinc: Table<EstadoSinc, string>;
   cola: Table<Omit<Pendiente, 'n'> & { n?: number }, number>;
-  versiones: Table<{ clave: string; negocioId: string; t: number }, string>;
+  /** aqui: el último cambio se hizo en este celular. */
+  versiones: Table<{ clave: string; negocioId: string; t: number; aqui?: boolean }, string>;
+  avisos: Table<AvisoDeCambio, string>;
 };
 
 const conDia = 'id, negocioId, [negocioId+dia]';
@@ -31,5 +33,6 @@ export function abrirBase(nombre = 'mi-negocio'): BaseDeDatos {
     ajustes: conDia,
   });
   bd.version(2).stores({ sinc: 'negocioId', cola: '++n, negocioId', versiones: 'clave, negocioId' });
+  bd.version(3).stores({ avisos: 'id, negocioId' });
   return bd;
 }

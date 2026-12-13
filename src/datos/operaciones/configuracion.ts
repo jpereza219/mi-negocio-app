@@ -2,7 +2,13 @@ import { ErrorDeNegocio } from '../errores';
 import type { Repositorio } from '../repositorio';
 import type { DatosIniciales } from '../../dominio/inicio';
 import type { Centavos, Negocio, Producto, Punto, Usuario } from '../../dominio/tipos';
+import { LIMITES } from '../../config';
 import { exigirDueno, nuevoId } from './comunes';
+
+async function revisarLimiteDeNegocios(repo: Repositorio) {
+  if (LIMITES.negocios === undefined) return;
+  if ((await repo.negocios()).filter((n) => !n.esEjemplo).length >= LIMITES.negocios) throw new ErrorDeNegocio('limiteNegocios');
+}
 import { registrarCompra } from './compras';
 
 const pinValido = (pin: string) => /^\d{4}$/.test(pin);
@@ -13,6 +19,7 @@ export async function crearNegocio(
 ): Promise<{ negocio: Negocio; dueno: Usuario; punto: Punto }> {
   if (!d.negocio.trim() || !d.punto.trim() || !d.dueno.trim()) throw new ErrorDeNegocio('nombreObligatorio');
   if (!pinValido(d.pin)) throw new ErrorDeNegocio('pinInvalido');
+  await revisarLimiteDeNegocios(repo);
   const creadoEn = ahora.toISOString();
   const negocio: Negocio = {
     id: nuevoId(), nombre: d.negocio.trim(), moneda: 'HNL', toleranciaInventarioPct: 1, inventarioInsuficiente: 'bloquear', creadoEn,
@@ -40,11 +47,13 @@ export async function crearNegocioCompleto(
   if (d.productos.some((p) => p.inventario > 0 && !(p.costoInventario > 0))) throw new ErrorDeNegocio('costoInventarioObligatorio');
   if (d.vendedores.some((v) => !pinValido(v.pin))) throw new ErrorDeNegocio('pinInvalido');
   if (d.vendedores.some((v) => !d.puntos[v.punto])) throw new ErrorDeNegocio('puntoObligatorio');
+  if (LIMITES.vendedoresPorNegocio !== undefined && d.vendedores.length > LIMITES.vendedoresPorNegocio) throw new ErrorDeNegocio('limiteVendedores');
+  await revisarLimiteDeNegocios(repo);
 
   const creadoEn = ahora.toISOString();
   const negocio: Negocio = {
     id: nuevoId(), nombre: d.negocio.trim(), moneda: 'HNL', toleranciaInventarioPct: 1, inventarioInsuficiente: 'bloquear',
-    variosProductos: d.variosProductos || undefined, creadoEn,
+    variosProductos: d.variosProductos || undefined, giro: d.giro, creadoEn,
   };
   const comun = { negocioId: negocio.id, activo: true, creadoEn };
   const puntos: Punto[] = d.puntos.map((p) => ({ ...comun, id: nuevoId(), nombre: p.nombre.trim(), tipo: p.tipo, fondoInicial: 0 }));
@@ -83,6 +92,11 @@ export async function guardarUsuario(repo: Repositorio, usuario: Usuario, editad
   if (!editado.nombre.trim()) throw new ErrorDeNegocio('nombreObligatorio');
   if (!pinValido(editado.pin)) throw new ErrorDeNegocio('pinInvalido');
   if (editado.rol === 'vendedor' && !editado.puntoId) throw new ErrorDeNegocio('puntoObligatorio');
+  if (LIMITES.vendedoresPorNegocio !== undefined && editado.rol === 'vendedor' && editado.activo) {
+    const otros = (await repo.listar('usuarios', { negocioId: editado.negocioId }))
+      .filter((u) => u.rol === 'vendedor' && u.activo && u.id !== editado.id);
+    if (otros.length >= LIMITES.vendedoresPorNegocio) throw new ErrorDeNegocio('limiteVendedores');
+  }
   await repo.guardar({ usuarios: [editado] });
 }
 

@@ -1,4 +1,5 @@
-import type { Centavos, Milesimas, Presentacion, Unidad } from './tipos';
+import type { Centavos, Giro, Milesimas, Presentacion, Unidad } from './tipos';
+export { GIROS, type Giro } from './tipos';
 
 /** Datos con los que se crea un negocio de una sola vez (asistente de inicio o formulario en archivo). */
 export interface ProductoInicial {
@@ -24,6 +25,7 @@ export interface DatosIniciales {
   vendedores: VendedorInicial[];
   /** Venta con varios productos a la vez. */
   variosProductos?: boolean;
+  giro?: Giro;
 }
 
 /** Equivalencias conocidas, en milésimas de la unidad base: 1 galón = 3.785 litros. */
@@ -35,8 +37,6 @@ const EQUIVALENCIAS: Partial<Record<Unidad, Partial<Record<Unidad, Milesimas>>>>
 export const equivalenciaConocida = (base: Unidad, presentacion: Unidad): Milesimas | undefined => EQUIVALENCIAS[base]?.[presentacion];
 
 /** Tipos de negocio del asistente: cada uno propone un punto y productos para no empezar de cero. */
-export type Giro = 'combustible' | 'agua' | 'gas' | 'mototaxi' | 'repuestos' | 'perfumes' | 'tienda';
-export const GIROS: Giro[] = ['combustible', 'agua', 'gas', 'mototaxi', 'repuestos', 'perfumes', 'tienda'];
 export const BASE_DE_GIRO: Record<Giro, {
   tipoPunto: 'fijo' | 'movil'; variosProductos?: boolean;
   productos: { unidad: Unidad; presentaciones: Presentacion[]; servicio?: boolean }[];

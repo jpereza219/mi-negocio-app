@@ -19,7 +19,7 @@ El nombre de la app es "Caja Clara" (antes "Mi Negocio"). Está en `src/config.t
 | Cierre del día | Vendedor y dueño | Dinero esperado contra dinero contado; medición opcional del inventario |
 | Ventas a crédito | Dueño | Clientes con saldo pendiente, abonos e historial |
 | Panel | Dueño | Ventas, ganancia, gastos, inventario, cierres; filtro por producto; informe en PDF; compartir y exportar a CSV |
-| Configuración | Dueño | Negocio, puntos de venta, productos, precios, usuarios y PIN |
+| Configuración | Dueño | Tipo de negocio, puntos de venta, productos con ícono, precios, usuarios y PIN |
 
 La app **no procesa pagos, no recibe dinero y no guarda datos de tarjetas**. Los pagos con tarjeta o transferencia solo se registran.
 
