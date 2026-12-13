@@ -46,10 +46,28 @@ html.oscuro {
 /* En oscuro, los bordes de aviso y de campo activo se aclaran para que se distingan. */
 html.oscuro .border-green-700 { border-color: #4ade80; }
 html.oscuro .border-red-700 { border-color: #f87171; }
-html.oscuro .border-blue-700:not(.bg-blue-700) { border-color: #60a5fa; }
 
-/* Color de la barra de arriba: cambia según el tipo de negocio (siempre oscuro, con texto blanco). */
-:root { --acento: #1e40af; }
+/*
+ * Color del negocio: cambia según el tipo de negocio (siempre oscuro, con texto blanco).
+ * No solo pinta la barra de arriba: botones principales, opciones elegidas, enlaces,
+ * barra inferior y gráficas toman el mismo color, para que nada choque.
+ */
+:root {
+  --acento: #1e40af;
+  --acento-hondo: color-mix(in srgb, var(--acento) 65%, black);
+  --color-blue-700: var(--acento);
+  --color-blue-50: color-mix(in srgb, var(--acento) 10%, white);
+  --color-enlace: var(--acento);
+  --color-barra: color-mix(in srgb, var(--acento) 70%, white);
+  --color-barra-elegida: var(--acento-hondo);
+}
+html.oscuro {
+  --color-blue-50: color-mix(in srgb, var(--acento) 40%, #0b1120);
+  --color-enlace: color-mix(in srgb, var(--acento) 40%, white);
+  --color-barra: color-mix(in srgb, var(--acento) 55%, white);
+  --color-barra-elegida: color-mix(in srgb, var(--acento) 15%, white);
+}
+html.oscuro .border-blue-700:not(.bg-blue-700) { border-color: color-mix(in srgb, var(--acento) 50%, white); }
 .bg-acento { background-color: var(--acento); }
 
 /*
@@ -67,7 +85,8 @@ html.oscuro .border-blue-700:not(.bg-blue-700) { border-color: #60a5fa; }
 .seguro-pie { padding-bottom: calc(1.5rem + var(--seguro-abajo)); }
 .seguro-asistente { padding-bottom: calc(7rem + var(--seguro-abajo)); }
 .seguro-contenido { padding-bottom: calc(6rem + var(--seguro-abajo)); }
-.seguro-aviso { bottom: calc(5rem + var(--seguro-abajo)); }
+.seguro-aviso { bottom: calc(9.75rem + var(--seguro-abajo)); }
+.fijo-sobre-barra { bottom: calc(3.75rem + var(--seguro-abajo)); background: var(--color-fondo); }
 
 html { font-size: 17px; -webkit-text-size-adjust: 100%; color-scheme: light; }
 body { margin: 0; background: var(--color-fondo); color: var(--color-slate-900); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overscroll-behavior-y: none; }

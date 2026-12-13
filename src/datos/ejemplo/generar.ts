@@ -297,7 +297,7 @@ function mototaxis(hoy: Dia, r: ReturnType<typeof azar>): Lote {
   const motos = [s.punto('Mototaxi 1', 'movil', 20000), s.punto('Mototaxi 2', 'movil', 20000)];
   const dueno = s.usuario('Óscar Zelaya', 'dueno', undefined, '9500-0001');
   const choferes = [s.usuario('Kevin Mejía', 'vendedor', motos[0], '9500-0002'), s.usuario('Luis Andino', 'vendedor', motos[1], '9500-0003')];
-  const corto = s.producto(dueno, { nombre: 'Viaje dentro de la colonia', unidad: 'viaje', precio: 2500, umbralBajo: 0, presentaciones: [], servicio: true });
+  const corto = s.producto(dueno, { nombre: 'Viaje en la colonia', unidad: 'viaje', precio: 2500, umbralBajo: 0, presentaciones: [], servicio: true });
   const largo = s.producto(dueno, { nombre: 'Viaje largo', unidad: 'viaje', precio: 5000, umbralBajo: 0, presentaciones: [], servicio: true });
   const mandado = s.producto(dueno, { nombre: 'Mandado', unidad: 'servicio', precio: 3000, umbralBajo: 0, presentaciones: [], servicio: true });
   const clientes = [s.cliente(dueno, 'Doña Marta (viajes al mercado)', '9433-0001'), s.cliente(dueno, 'Escuela Morazán', '9433-0002')];

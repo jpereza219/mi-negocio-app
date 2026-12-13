@@ -139,3 +139,15 @@ Tras probar el APK en un celular:
 - **Poco espacio:** la app revisa el espacio al abrir, cada 10 minutos y al volver a ella. Con menos de 150 MB libres para la app muestra un aviso y deja de guardar fotos nuevas; todo lo demás se sigue guardando. Si algo no se pudo guardar por falta de espacio, lo dice claro. En la versión web pide al navegador que no borre los datos.
 - **Íconos de productos:** 30 íconos dibujados para la app. Se sugieren por el nombre (bujía, filtro, gasolina, viaje…), la unidad o el tipo de negocio, y el dueño puede elegir otro. No hay fotos de productos: pesan mucho más y viajarían a todos los celulares.
 - **Compras con muchos productos:** buscador por nombre o código y, sin buscar, primero lo comprado hace poco.
+
+## Salir, venta sin desplazarse y color del negocio (octava ronda, 13 de diciembre de 2026)
+
+- **Salir desde cualquier pantalla:** la barra de arriba de las pantallas principales tiene "Salir". Lleva a la primera pantalla (lista de negocios, o de usuarios si hay uno solo), donde también está "Cargar datos de ejemplo".
+- **La venta cabe en una pantalla** de 360 × 740 px (un Android común) sin desplazarse: productos, unidad, lo escrito, valores rápidos, teclado completo, forma de pago, cliente y "Registrar". Para lograrlo:
+  - Unidad y "Por monto" van en una sola fila (litro · barril · galón · Por monto).
+  - Las etiquetas "Producto", "Unidad" y el nombre del punto solo las leen los lectores de pantalla; lo que se elige ya dice qué es.
+  - Forma de pago, cliente y "Registrar" están en una barra fija sobre el menú de abajo: siempre a la vista, aunque haya más cosas en la pantalla (lista de varios productos, referencia de transferencia).
+  - En repuestos y perfumes, sin escribir en el buscador se proponen los 2 productos más vendidos; al buscar, hasta 6.
+  - Las teclas siguen midiendo 48 px de alto.
+- **Valores rápidos distintos de los números:** son píldoras redondas del color del negocio y llevan la unidad o la moneda ("2 litros", "L 100"). Las teclas del teclado son cuadradas, blancas y solo tienen el número.
+- **El color del negocio pinta toda la app:** barra de arriba, botones principales, opciones elegidas, enlaces, menú de abajo y gráficas toman el color del tipo de negocio, en claro y en oscuro. Mototaxis pasó de verde a café, para no confundirse con el verde de "a favor".

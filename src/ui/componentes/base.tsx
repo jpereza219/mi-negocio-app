@@ -9,7 +9,7 @@ import { Icono, type NombreIcono } from './Icono';
 
 type Variante = 'primario' | 'secundario' | 'peligro' | 'exito' | 'plano';
 const ESTILOS: Record<Variante, string> = {
-  primario: 'relieve [--relieve:#1e3a8a] bg-blue-700 text-white active:brightness-90',
+  primario: 'relieve [--relieve:var(--acento-hondo)] bg-blue-700 text-white active:brightness-90',
   exito: 'relieve [--relieve:#14532d] bg-green-700 text-white active:brightness-90',
   peligro: 'relieve [--relieve:#7f1d1d] bg-red-700 text-white active:brightness-90',
   secundario: 'relieve bg-superficie text-slate-900 border-2 border-slate-400 active:bg-slate-200',
@@ -82,13 +82,15 @@ interface PropsCampo {
   ayuda?: string;
   opcional?: boolean;
   tipo?: 'text' | 'tel' | 'date';
+  /** La etiqueta solo la leen los lectores de pantalla; se ve como texto de ayuda dentro del campo. */
+  etiquetaOculta?: boolean;
   maximo?: number;
   /** Valores usados antes. Se muestran como botones para no tener que escribir. */
   sugerencias?: string[];
   onSugerencia?: (v: string) => void;
 }
 
-export function Campo({ etiqueta, valor, onCambio, ayuda, opcional, tipo = 'text', maximo, sugerencias, onSugerencia }: PropsCampo) {
+export function Campo({ etiqueta, valor, onCambio, ayuda, opcional, tipo = 'text', maximo, sugerencias, onSugerencia, etiquetaOculta }: PropsCampo) {
   const id = useId();
   // Pocas sugerencias a la vista; el resto, con "Ver más" o escribiendo para filtrar.
   const [todas, setTodas] = useState(false);
@@ -97,10 +99,11 @@ export function Campo({ etiqueta, valor, onCambio, ayuda, opcional, tipo = 'text
   const visibles = posibles.slice(0, limite);
   return (
     <div>
-      <label htmlFor={id} className="block font-semibold mb-1">
+      <label htmlFor={id} className={etiquetaOculta ? 'sr-only' : 'block font-semibold mb-1'}>
         {etiqueta}{opcional && <span className="font-normal text-slate-600"> ({t.comun.opcional})</span>}
       </label>
       <input id={id} type={tipo} value={valor} maxLength={maximo} onChange={(e) => onCambio(e.target.value)}
+        placeholder={etiquetaOculta ? etiqueta : undefined}
         aria-describedby={ayuda ? `${id}-a` : undefined} autoComplete="off"
         className="w-full min-h-12 px-3 rounded-xl border-2 border-slate-400 bg-superficie" />
       {ayuda && <p id={`${id}-a`} className="text-sm text-slate-600 mt-1">{ayuda}</p>}
@@ -124,10 +127,14 @@ export function Campo({ etiqueta, valor, onCambio, ayuda, opcional, tipo = 'text
 export function ValoresRapidos({ etiqueta, valores, onElegir }: { etiqueta: string; valores: { clave: string; texto: string }[]; onElegir: (clave: string) => void }) {
   if (valores.length === 0) return null;
   return (
+    // Píldoras azules con la unidad o la "L": se distinguen de las teclas grises de números.
     <div role="group" aria-label={etiqueta} className="grid grid-cols-4 gap-2">
       {valores.map((v) => (
         <button key={v.clave} type="button" onClick={() => onElegir(v.clave)}
-          className="relieve min-h-12 px-1 rounded-xl border-2 border-slate-400 bg-superficie font-bold tabular-nums leading-tight">{v.texto}</button>
+          className="min-h-12 px-0.5 rounded-full border-2 border-blue-700 bg-blue-50 text-enlace text-[0.8rem] font-bold tabular-nums leading-tight whitespace-nowrap overflow-hidden
+            flex items-center justify-center text-center active:brightness-90">
+          {v.texto}
+        </button>
       ))}
     </div>
   );
@@ -153,13 +160,13 @@ export function AvisoFlotante({ texto, onCerrar }: { texto: string; onCerrar: ()
   );
 }
 
-export function Selector<T extends string>({ etiqueta, valor, onCambio, opciones }: {
-  etiqueta: string; valor: T; onCambio: (v: T) => void; opciones: { valor: T; texto: string }[];
+export function Selector<T extends string>({ etiqueta, valor, onCambio, opciones, oculta }: {
+  etiqueta: string; valor: T; onCambio: (v: T) => void; opciones: { valor: T; texto: string }[]; oculta?: boolean;
 }) {
   const id = useId();
   return (
     <div>
-      <label htmlFor={id} className="block font-semibold mb-1">{etiqueta}</label>
+      <label htmlFor={id} className={oculta ? 'sr-only' : 'block font-semibold mb-1'}>{etiqueta}</label>
       <select id={id} value={valor} onChange={(e) => onCambio(e.target.value as T)}
         className="w-full min-h-12 px-3 rounded-xl border-2 border-slate-400 bg-superficie">
         {opciones.map((o) => <option key={o.valor} value={o.valor}>{o.texto}</option>)}
@@ -170,10 +177,12 @@ export function Selector<T extends string>({ etiqueta, valor, onCambio, opciones
 
 /** Grupo de opciones excluyentes como botones grandes. La elegida lleva marca y borde, no solo color. */
 export function Opciones<T extends string>({ etiqueta, valor, onCambio, opciones, columnas = 2, oculta }: {
-  etiqueta: string; valor: T; onCambio: (v: T) => void; columnas?: 1 | 2 | 3; oculta?: boolean;
+  etiqueta: string; valor: T; onCambio: (v: T) => void; columnas?: 1 | 2 | 3 | 4; oculta?: boolean;
   opciones: { valor: T; texto: string; icono?: NombreIcono }[];
 }) {
-  const cols = columnas === 1 ? 'grid-cols-1' : columnas === 3 ? 'grid-cols-3' : 'grid-cols-2';
+  // En 3 o 4 columnas: ícono arriba y sin palomita (el relleno ya marca la elegida).
+  const angosta = columnas >= 3;
+  const cols = columnas === 1 ? 'grid-cols-1' : columnas === 3 ? 'grid-cols-3' : columnas === 4 ? 'grid-cols-4' : 'grid-cols-2';
   return (
     <fieldset>
       <legend className={oculta ? 'sr-only' : 'font-semibold mb-1'}>{etiqueta}</legend>
@@ -182,9 +191,9 @@ export function Opciones<T extends string>({ etiqueta, valor, onCambio, opciones
           const elegida = o.valor === valor;
           return (
             <button key={o.valor} type="button" aria-pressed={elegida} onClick={() => onCambio(o.valor)}
-              className={`min-h-12 py-1.5 rounded-xl border-2 font-semibold flex items-center justify-center gap-1 text-center leading-tight ${columnas === 3 ? 'px-1 text-[0.85rem]' : 'px-2'}
+              className={`min-h-12 rounded-xl border-2 font-semibold flex items-center justify-center gap-1 text-center leading-tight ${angosta ? 'flex-col py-1 px-1 text-[0.85rem]' : 'py-1.5 px-2'}
                 ${elegida ? 'bg-blue-700 border-blue-700 text-white' : 'relieve bg-superficie border-slate-400 text-slate-900'}`}>
-              {elegida && <Icono nombre="ok" className="size-5" />}
+              {elegida && !angosta && <Icono nombre="ok" className="size-5" />}
               {o.icono && <Icono nombre={o.icono} className="size-5" />}
               <span className="min-w-0 break-words">{o.texto}</span>
             </button>

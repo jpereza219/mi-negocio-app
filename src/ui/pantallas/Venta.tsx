@@ -105,7 +105,7 @@ export function Venta() {
     ? masRepetidos(delProducto.map((v) => v.total), montosBase, 4, medios)
         .map((n) => ({ clave: String(n / 100), texto: `L ${formatearNumero(n * 10)}` }))
     : masRepetidos(delProducto.map((v) => enUnidad(v.cantidad)), cantidadesBase, 4, medios)
-        .map((n) => ({ clave: cantidadATexto(n), texto: formatearNumero(n) }));
+        .map((n) => ({ clave: cantidadATexto(n), texto: cant(n, unidadVenta) }));
 
   // Con muchos productos (repuestos, perfumes) se busca por nombre o código.
   const muchos = datos.productos.length > 6;
@@ -113,8 +113,13 @@ export function Venta() {
   const encontrados = muchos
     ? datos.productos
         .filter((p) => !b || normal(p.nombre).includes(b) || (p.codigo && normal(p.codigo).includes(b)))
-        .slice(0, 6)
+        .slice(0, b ? 6 : 2)
     : [];
+
+  const opcionesDeUnidad: { valor: string; texto: string }[] = [
+    ...[producto.unidad, ...producto.presentaciones.map((x) => x.unidad)].map((u) => ({ valor: u, texto: unidadSingular(u) })),
+    ...(conMonto ? [{ valor: 'monto', texto: t.venta.porMonto }] : []),
+  ];
 
   const limpiar = () => { setError(''); setExito(''); };
   const elegirProducto = (id: string) => { setProductoId(id); setUnidad(undefined); setTexto(''); setPrecioEspecial(undefined); setBuscar(''); limpiar(); };
@@ -168,71 +173,80 @@ export function Venta() {
   };
 
   const conReferencia = CON_REFERENCIA.includes(formaPago);
+  const conCliente = formaPago === 'credito' || !!cliente || datos.clientes.length > 0;
   const totalBoton = totalLista + (texto !== '' ? total : 0);
   return (
-    <Pantalla titulo={t.venta.titulo}>
-      <SelectorDePunto />
+    <Pantalla titulo={t.venta.titulo} apretada>
+      <SelectorDePunto oculta />
       {datos.cerrado && <Aviso tipo="info">{t.venta.diaCerrado}</Aviso>}
 
       {muchos ? (
         <div className="flex flex-col gap-2">
-          <Campo etiqueta={t.venta.buscarProducto} valor={buscar} onCambio={setBuscar} maximo={40} />
+          <Campo etiquetaOculta etiqueta={t.venta.buscarProducto} valor={buscar} onCambio={setBuscar} maximo={40} />
           {encontrados.length === 0 && <p className="text-slate-700">{t.venta.sinResultados}</p>}
           <div className="grid grid-cols-2 gap-2" role="group" aria-label={t.comun.producto}>
             {encontrados.map((p) => (
               <button key={p.id} type="button" aria-pressed={p.id === producto.id} onClick={() => elegirProducto(p.id)}
-                className={`min-h-12 px-2 py-1.5 rounded-xl border-2 font-semibold leading-tight text-center break-words
+                className={`min-h-12 px-2 py-1 rounded-xl border-2 font-semibold leading-tight text-left text-[0.85rem] break-words flex items-center gap-1.5
                   ${p.id === producto.id ? 'bg-blue-700 border-blue-700 text-white' : 'relieve bg-superficie border-slate-400'}`}>
-                <Icono nombre={iconoDe(p, negocio.giro)} className="size-6 mx-auto" />
-                {p.nombre}{p.codigo && <span className="block text-xs font-normal opacity-80">{p.codigo}</span>}
+                <Icono nombre={iconoDe(p, negocio.giro)} className="size-5 shrink-0" />
+                <span className="min-w-0">{p.nombre}{p.codigo && <span className="block text-xs font-normal opacity-80">{p.codigo}</span>}</span>
               </button>
             ))}
           </div>
         </div>
       ) : datos.productos.length > 1 && (
-        <Opciones etiqueta={t.comun.producto} valor={producto.id} columnas={2} onCambio={elegirProducto}
+        <Opciones oculta etiqueta={t.comun.producto} valor={producto.id} onCambio={elegirProducto}
+          columnas={datos.productos.length === 2 || datos.productos.length === 4 ? 2 : 3}
           opciones={datos.productos.map((p) => ({ valor: p.id, texto: p.nombre, icono: iconoDe(p, negocio.giro) }))} />
       )}
-      {producto.presentaciones.length > 0 && (
-        <Opciones etiqueta={t.venta.unidadDeVenta} valor={unidadVenta} onCambio={(u) => { setUnidad(u); setTexto(''); setPrecioEspecial(undefined); }}
-          opciones={[producto.unidad, ...producto.presentaciones.map((p) => p.unidad)].map((u) => ({ valor: u, texto: unidadSingular(u) }))} />
-      )}
-      {conMonto && (
-        <Opciones oculta etiqueta={t.venta.titulo} valor={modoReal} onCambio={(m) => { setModo(m); setTexto(''); limpiar(); }}
-          opciones={[{ valor: 'cantidad', texto: t.venta.porCantidad }, { valor: 'monto', texto: t.venta.porMonto }]} />
+      {/* Unidad y "por monto" en una sola fila: litro · barril · galón · Por monto. */}
+      {(producto.presentaciones.length > 0 || conMonto) && (
+        <Opciones oculta etiqueta={t.venta.unidadDeVenta} valor={modoReal === 'monto' ? 'monto' : unidadVenta}
+          columnas={opcionesDeUnidad.length >= 4 ? 4 : opcionesDeUnidad.length === 3 ? 3 : 2}
+          onCambio={(u) => {
+            if (u === 'monto') setModo('monto');
+            else { setModo('cantidad'); setUnidad(u as Unidad); setPrecioEspecial(undefined); }
+            setTexto(''); limpiar();
+          }}
+          opciones={opcionesDeUnidad} />
       )}
 
-      <div aria-live="polite" className="bg-superficie rounded-2xl border-2 border-blue-700 px-4 py-2 text-right">
-        <p className="text-sm text-slate-700 text-left">
-          {producto.nombre} · {t.venta.precioPor(formatearMonto(precioUnidad), unidadSingular(unidadVenta))}
-          {precioEspecial !== undefined && <span className="font-semibold"> · {t.venta.precioDeLista(formatearMonto(precioLista))}</span>}
-        </p>
-        {presentacion && <p className="text-sm text-slate-700 text-left">{t.venta.equivale(unidadSingular(presentacion.unidad), cant(presentacion.equivale, producto.unidad))}</p>}
-        <p className="text-3xl font-bold tabular-nums break-words">
-          {texto === ''
-            ? <span className="text-slate-500 text-xl font-semibold">{modoReal === 'cantidad' ? t.venta.escribaCantidad : t.venta.escribaMonto}</span>
-            : modoReal === 'cantidad' ? cant(escrito ?? 0, unidadVenta) : formatearMonto(escrito ?? 0)}
-        </p>
-        <p className="text-lg font-semibold text-green-800 tabular-nums">
-          {modoReal === 'cantidad'
-            ? `${t.comun.total}: ${formatearMonto(total)}`
-            : `${t.comun.cantidad}: ${cant(cantidadEnUnidad, unidadVenta)}${presentacion ? ` (${cant(cantidad, producto.unidad)})` : ''}`}
-        </p>
-        {!producto.servicio && (
-          <p className={`text-sm text-left ${alcanza && disponible > 0 ? 'text-slate-700' : 'text-red-800 font-semibold'}`}>
-            {t.venta.enInventario(presentacion ? `${hay} (${cant(Math.max(0, enUnidad(disponible)), unidadVenta)})` : hay)}
-          </p>
-        )}
-        {esDueno && (
-          <div className="text-left">
-            <Boton variante="plano" ancho={false} className="px-0" onClick={() => setDialogo('precio')}>{t.venta.cambiarPrecio}</Boton>
+      {/* Lo escrito, a la derecha y grande; a la izquierda, precio y lo que hay. */}
+      <div aria-live="polite" className="bg-superficie rounded-2xl border-2 border-blue-700 px-3 py-1.5">
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 text-sm text-slate-700 leading-snug">
+            <p>{t.venta.precioPor(formatearMonto(precioUnidad), unidadSingular(unidadVenta))}</p>
+            {precioEspecial !== undefined && <p className="font-semibold">{t.venta.precioDeLista(formatearMonto(precioLista))}</p>}
+            {presentacion && <p>{t.venta.equivale(unidadSingular(presentacion.unidad), cant(presentacion.equivale, producto.unidad))}</p>}
+            {!producto.servicio && (
+              <p className={alcanza && disponible > 0 ? '' : 'text-red-800 font-semibold'}>
+                {t.venta.hay(presentacion ? `${hay} (${cant(Math.max(0, enUnidad(disponible)), unidadVenta)})` : hay)}
+              </p>
+            )}
           </div>
-        )}
+          <p className="flex-1 text-3xl font-bold tabular-nums break-words text-right leading-tight">
+            {texto === ''
+              ? <span className="text-slate-500 text-base font-semibold whitespace-nowrap">{modoReal === 'cantidad' ? t.venta.escribaCantidad : t.venta.escribaMonto}</span>
+              : modoReal === 'cantidad' ? cant(escrito ?? 0, unidadVenta) : formatearMonto(escrito ?? 0)}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          {esDueno ? (
+            <button type="button" onClick={() => setDialogo('precio')}
+              className="min-h-10 -ml-1 px-1 text-sm font-semibold text-enlace underline shrink-0">{t.venta.cambiarPrecioCorto}</button>
+          ) : <span />}
+          <p className="flex-1 text-lg font-semibold text-green-800 tabular-nums text-right">
+            {modoReal === 'cantidad'
+              ? `${t.comun.total}: ${formatearMonto(total)}`
+              : `${t.comun.cantidad}: ${cant(cantidadEnUnidad, unidadVenta)}${presentacion ? ` (${cant(cantidad, producto.unidad)})` : ''}`}
+          </p>
+        </div>
       </div>
 
       <ValoresRapidos etiqueta={modoReal === 'cantidad' ? t.venta.cantidadesRapidas(unidadPlural(unidadVenta)) : t.venta.montosRapidos}
         valores={rapidos} onElegir={(v) => { setTexto(v); limpiar(); }} />
-      <Teclado valor={texto} onCambio={(v) => { setTexto(v); limpiar(); }} decimales={modoReal === 'cantidad' ? 3 : 2} />
+      <Teclado valor={texto} onCambio={(v) => { setTexto(v); limpiar(); }} decimales={modoReal === 'cantidad' ? 3 : 2} compacto />
       {error && <Aviso tipo="error">{error}</Aviso>}
 
       {variosProductos && (
@@ -259,9 +273,6 @@ export function Venta() {
         </Tarjeta>
       )}
 
-      <Boton variante="secundario" icono={ICONOS_PAGO[formaPago]} onClick={() => setDialogo('pago')}>
-        {t.venta.formaDePago}: {t.formasPago[formaPago]}
-      </Boton>
       {conReferencia && (
         <>
           <Campo etiqueta={t.venta.referencia} opcional valor={referencia} onCambio={setReferencia} maximo={40} />
@@ -271,16 +282,21 @@ export function Venta() {
           )}
         </>
       )}
-      {(formaPago === 'credito' || cliente || datos.clientes.length > 0) && (
-        <Boton variante="secundario" icono="usuario" onClick={() => setDialogo('cliente')}>
-          {t.venta.cliente}: {cliente?.nombre ?? t.venta.sinCliente}
-        </Boton>
-      )}
 
       <AvisoFlotante texto={exito} onCerrar={() => setExito('')} />
-      <Boton icono="ok" disabled={datos.cerrado} onClick={pedirConfirmacion}>
-        {totalBoton > 0 ? `${t.venta.registrar} · ${formatearMonto(totalBoton)}` : t.venta.registrar}
-      </Boton>
+      {/* El botón principal queda fijo sobre la barra inferior: siempre a la vista. */}
+      {/* Barra fija sobre el menú de abajo: forma de pago, cliente y registrar, siempre a la vista. */}
+      <div className="sticky z-10 -mx-3 px-3 pt-1.5 pb-2 flex gap-2 fijo-sobre-barra">
+        <BotonChico icono={ICONOS_PAGO[formaPago]} texto={t.formasPago[formaPago]}
+          etiqueta={`${t.venta.formaDePago}: ${t.formasPago[formaPago]}`} onClick={() => setDialogo('pago')} />
+        {conCliente && (
+          <BotonChico icono="usuario" texto={cliente?.nombre ?? t.venta.cliente}
+            etiqueta={`${t.venta.cliente}: ${cliente?.nombre ?? t.venta.sinCliente}`} onClick={() => setDialogo('cliente')} />
+        )}
+        <Boton icono="ok" disabled={datos.cerrado} onClick={pedirConfirmacion} className="flex-1 px-2 leading-tight">
+          {totalBoton > 0 ? <>{t.venta.registrarCorto}<span className="block tabular-nums">{formatearMonto(totalBoton)}</span></> : t.venta.registrar}
+        </Boton>
+      </div>
 
       {dialogo === 'pago' && (
         <Dialogo titulo={t.venta.elegirFormaDePago} onCerrar={() => setDialogo(undefined)}>
@@ -336,6 +352,17 @@ function CambiarPrecio({ unidad, lista, actual, onListo, onCerrar }: { unidad: U
       {actual !== undefined && <Boton variante="secundario" onClick={() => onListo(lista)}>{t.venta.volverALista}</Boton>}
       <Boton variante="plano" onClick={onCerrar}>{t.comun.cancelar}</Boton>
     </Dialogo>
+  );
+}
+
+/** Botón angosto con ícono arriba y texto corto abajo, para la barra fija de la venta. */
+function BotonChico({ icono, texto, etiqueta, onClick }: { icono: NombreIcono; texto: string; etiqueta: string; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} aria-label={etiqueta}
+      className="relieve w-[4.75rem] shrink-0 min-h-12 px-1 py-1 rounded-xl border-2 border-slate-400 bg-superficie text-xs font-semibold leading-tight
+        flex flex-col items-center justify-center gap-0.5 text-center break-words active:bg-slate-200">
+      <Icono nombre={icono} className="size-5" /><span className="max-w-full line-clamp-2">{texto}</span>
+    </button>
   );
 }
 

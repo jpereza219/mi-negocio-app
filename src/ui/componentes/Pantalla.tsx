@@ -67,14 +67,27 @@ export function AvisoDeEspacio() {
   return <Aviso tipo={sinEspacio ? 'error' : 'alerta'}>{sinEspacio ? t.comun.sinEspacio : t.comun.espacioBajo}</Aviso>;
 }
 
+/** Botón de la barra de arriba para cambiar de usuario. Está en todas las pantallas principales. */
+function BotonSalir() {
+  const { usuario, salir } = useSesion();
+  return (
+    <button type="button" onClick={salir} aria-label={t.mas.salirDe(usuario.nombre)}
+      className="min-h-12 px-3 flex items-center gap-1 font-semibold rounded-lg active:brightness-75">
+      <Icono nombre="salir" /><span>{t.mas.salirCorto}</span>
+    </button>
+  );
+}
+
 /** Estructura común de una pantalla: encabezado, contenido y barra inferior. */
-export function Pantalla({ titulo, volver, derecha, children, sinBarra }: {
+export function Pantalla({ titulo, volver, derecha, children, sinBarra, apretada }: {
   titulo: string; volver?: boolean | (() => void); derecha?: ReactNode; children: ReactNode; sinBarra?: boolean;
+  /** Menos espacio entre bloques: para la venta, que debe caber sin desplazarse. */
+  apretada?: boolean;
 }) {
   return (
     <div className="min-h-dvh max-w-md mx-auto flex flex-col">
-      <Encabezado titulo={titulo} volver={volver} derecha={derecha} />
-      <main className={`flex-1 p-3 flex flex-col gap-3 ${sinBarra ? 'pb-6' : 'seguro-contenido'}`}>
+      <Encabezado titulo={titulo} volver={volver} derecha={derecha ?? (!volver && !sinBarra ? <BotonSalir /> : undefined)} />
+      <main className={`flex-1 p-3 flex flex-col ${apretada ? 'gap-2 pt-2' : 'gap-3'} ${sinBarra ? 'pb-6' : 'seguro-contenido'}`}>
         <AvisoDeEspacio />
         {children}
       </main>

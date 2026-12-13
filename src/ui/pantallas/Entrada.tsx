@@ -63,6 +63,7 @@ export function Entrada({ onEntrar }: { onEntrar: (u: Usuario) => void }) {
             ))}
             <Boton variante="secundario" icono="agregar" onClick={() => setPaso({ tipo: 'nuevo' })}>{t.entrada.otroNegocio}</Boton>
             <Boton variante="secundario" icono="celular" onClick={() => setPaso({ tipo: 'unirse' })}>{t.celulares.unirse}</Boton>
+            <CargarEjemplo />
           </>
         )}
         <SelectorDeTema />
@@ -110,6 +111,7 @@ function Usuarios({ negocio, onElegir, onVolver, onNuevo }: { negocio: Negocio; 
             detalle={[t.roles[u.rol], punto].filter(Boolean).join(' · ')} onClick={() => onElegir(u)} />;
         })}
         {!onVolver && !vendedorFijo && <Boton variante="plano" onClick={onNuevo}>{t.entrada.otroNegocio}</Boton>}
+        {!vendedorFijo && <CargarEjemplo />}
         <SelectorDeTema />
       </main>
     </div>

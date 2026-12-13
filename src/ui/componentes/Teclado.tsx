@@ -17,15 +17,16 @@ export function pulsar(valor: string, tecla: string, decimales: number, maxEnter
 const TECLAS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'borrar'];
 
 /** Teclado numérico propio y grande, para montos y cantidades. */
-export function Teclado({ valor, onCambio, decimales, maxEnteros }: { valor: string; onCambio: (v: string) => void; decimales: number; maxEnteros?: number }) {
+/** compacto: teclas de 48 px de alto, para que la pantalla de venta quepa sin desplazarse. */
+export function Teclado({ valor, onCambio, decimales, maxEnteros, compacto }: { valor: string; onCambio: (v: string) => void; decimales: number; maxEnteros?: number; compacto?: boolean }) {
   return (
-    <div className="grid grid-cols-3 gap-2" role="group" aria-label={t.comun.tocarParaEscribir}>
+    <div className={`grid grid-cols-3 ${compacto ? 'gap-1.5' : 'gap-2'}`} role="group" aria-label={t.comun.tocarParaEscribir}>
       {TECLAS.map((k) => (
         <button key={k} type="button" disabled={k === '.' && decimales === 0}
           aria-label={k === 'borrar' ? t.comun.borrar : k === '.' ? t.comun.punto : k}
           onClick={() => onCambio(pulsar(valor, k, decimales, maxEnteros))}
-          className="relieve h-14 rounded-xl bg-superficie border-2 border-slate-400 text-2xl font-bold flex items-center justify-center
-            active:bg-slate-300 disabled:opacity-30">
+          className={`relieve ${compacto ? 'h-12' : 'h-14'} rounded-xl bg-superficie border-2 border-slate-400 text-2xl font-bold flex items-center justify-center
+            active:bg-slate-300 disabled:opacity-30`}>
           {k === 'borrar' ? <Icono nombre="borrar" className="size-7" /> : k}
         </button>
       ))}

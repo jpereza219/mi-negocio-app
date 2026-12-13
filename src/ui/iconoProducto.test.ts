@@ -9,7 +9,7 @@ describe('ícono sugerido para un producto', () => {
     expect(iconoDe(p('Bujía NGK BKR5E'))).toBe('bujia');
     expect(iconoDe(p('Gasolina súper', { unidad: 'litro' }))).toBe('surtidor');
     expect(iconoDe(p('Diésel', { unidad: 'litro' }))).toBe('surtidor');
-    expect(iconoDe(p('Viaje dentro de la colonia', { unidad: 'viaje' }))).toBe('ruta');
+    expect(iconoDe(p('Viaje en la colonia', { unidad: 'viaje' }))).toBe('ruta');
     expect(iconoDe(p('Llanta 3.00-18'))).toBe('llanta');
     expect(iconoDe(p('Instalación (mano de obra)', { servicio: true }))).toBe('llave');
     expect(iconoDe(p('Agua'))).toBe('gota');
