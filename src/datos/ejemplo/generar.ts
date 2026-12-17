@@ -33,8 +33,9 @@ const PIN_EJEMPLO = '1234';
 
 /** Lleva el inventario, el costo y los movimientos de un negocio de ejemplo, día por día. */
 class Simulador {
-  lote: Required<Pick<Lote, 'usuarios' | 'puntos' | 'productos' | 'cambiosDePrecio' | 'clientes' | 'compras' | 'gastos' | 'ventas' | 'abonos' | 'cierres' | 'ajustes'>> = {
+  lote: Required<Pick<Lote, 'usuarios' | 'puntos' | 'productos' | 'cambiosDePrecio' | 'clientes' | 'compras' | 'gastos' | 'ventas' | 'abonos' | 'cierres' | 'ajustes' | 'movimientosCaja' | 'pagosProveedores'>> = {
     usuarios: [], puntos: [], productos: [], cambiosDePrecio: [], clientes: [], compras: [], gastos: [], ventas: [], abonos: [], cierres: [], ajustes: [],
+    movimientosCaja: [], pagosProveedores: [],
   };
   existencias = new Map<string, Existencia>();
   private n = 0;
@@ -94,13 +95,13 @@ class Simulador {
     return e;
   }
 
-  comprar(dueno: Usuario, punto: Punto, producto: Producto, cantidadEscrita: number, unidad: Unidad, costoTotal: number, proveedor: string) {
+  comprar(dueno: Usuario, punto: Punto, producto: Producto, cantidadEscrita: number, unidad: Unidad, costoTotal: number, proveedor: string, aCredito?: boolean) {
     const e = this.existencia(punto, producto);
     const cantidad = aUnidadBase(cantidadEscrita, producto.presentaciones.find((p) => p.unidad === unidad));
     const costoDespues = costoTrasCompra(e.cantidad, e.costo, cantidad, costoTotal);
     const compra: Compra = {
       ...this.sello(dueno, punto.id, 3), productoId: producto.id, cantidad, cantidadEscrita, unidadEscrita: unidad, costoTotal, proveedor,
-      inventarioAntes: e.cantidad, costoAntes: e.costo, costoDespues, precioVigente: producto.precio,
+      inventarioAntes: e.cantidad, costoAntes: e.costo, costoDespues, precioVigente: producto.precio, aCredito: aCredito || undefined,
     };
     e.cantidad += cantidad;
     e.costo = costoDespues;
@@ -124,6 +125,16 @@ class Simulador {
     this.lote.gastos.push(g);
   }
 
+  /** Retiro del dueño o depósito al banco desde la caja del punto. */
+  retirar(dueno: Usuario, punto: Punto, tipo: 'retiro' | 'deposito', monto: number, nota?: string) {
+    this.lote.movimientosCaja.push({ ...this.sello(dueno, punto.id, 7), tipo, monto, nota });
+  }
+
+  /** Pago a un proveedor de una compra a crédito. */
+  pagarProveedor(dueno: Usuario, punto: Punto, proveedor: string, monto: number, deCaja: boolean) {
+    this.lote.pagosProveedores.push({ ...this.sello(dueno, punto.id, 7), proveedor, monto, deCaja });
+  }
+
   /** Abono parcial de un cliente con saldo. */
   abonar(dueno: Usuario, punto: Punto, formaPago: Abono['formaPago']) {
     const saldos = [...saldosPorCliente(this.lote.ventas, this.lote.abonos)].filter(([, s]) => s >= 10000);
@@ -139,7 +150,8 @@ class Simulador {
    */
   cerrar(vendedor: Usuario, dueno: Usuario, punto: Punto, productos: Producto[], faltaCaja: number, mermaPct: number | undefined, revisar: boolean) {
     const delDia = <T extends { dia: Dia; puntoId: string }>(xs: T[]) => xs.filter((x) => x.dia === this.dia && x.puntoId === punto.id);
-    const base = resumenCaja(punto.fondoInicial, delDia(this.lote.ventas), delDia(this.lote.abonos), delDia(this.lote.gastos));
+    const base = resumenCaja(punto.fondoInicial, delDia(this.lote.ventas), delDia(this.lote.abonos), delDia(this.lote.gastos), [],
+      delDia(this.lote.movimientosCaja), delDia(this.lote.pagosProveedores));
     const caja = punto.cuotaDiaria ? { ...base, cuota: punto.cuotaDiaria, esperado: base.esperado + punto.cuotaDiaria } : base;
     const contado = Math.max(0, caja.esperado - faltaCaja);
     this.minuto = Math.max(this.minuto, 18 * 60);
@@ -212,9 +224,14 @@ function combustible(hoy: Dia, r: ReturnType<typeof azar>): Lote {
       if (s.existencia(casa, p).cantidad < 70000) {
         const barriles = p === superG ? 2000 : 1000;
         const variacion = r.entre(-6, 8) * 2500;
-        s.comprar(dueno, casa, p, barriles, 'barril', (barriles / 1000) * (costoBarril.get(p.id)! + variacion), 'Gasolinera El Carmen');
+        // El diésel de las últimas dos semanas se compra a crédito a la distribuidora.
+        const credito = p === diesel && i <= 14;
+        s.comprar(dueno, casa, p, barriles, 'barril', (barriles / 1000) * (costoBarril.get(p.id)! + variacion),
+          credito ? 'Distribuidora del Valle' : 'Gasolinera El Carmen', credito);
       }
     }
+    if (i === 4 && s.lote.compras.some((c) => c.aCredito)) s.pagarProveedor(dueno, casa, 'Distribuidora del Valle', 300000, true);
+    if (i % 7 === 5) s.retirar(dueno, casa, 'deposito', 400000, 'Banco Atlántida');
     if (i % 7 === 3) s.gastar(dueno, casa, 'Flete de los barriles', 15000, true);
     if (i === 18) s.gastar(dueno, casa, 'Embudos y mangueras', 28000, false);
     const ventas = i === 0 ? r.entre(5, 8) : r.entre(18, 30);

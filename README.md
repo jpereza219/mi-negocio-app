@@ -5,6 +5,7 @@ Prototipo de una app de gestión para micronegocios: reventa de combustible por 
 El nombre de la app es "Caja Clara" (antes "Mi Negocio"). Está en `src/config.ts`, `capacitor.config.json` y `android/app/src/main/res/values/strings.xml`. El identificador de la app es `hn.cajaclara.app`. El nombre del repositorio y las direcciones siguen siendo los de antes.
 
 - Ficha de Google Play: [`docs/tienda.md`](docs/tienda.md)
+- Publicar en Google Play: [`docs/google-play.md`](docs/google-play.md)
 - Política de privacidad: [`public/privacidad.html`](public/privacidad.html)
 
 - Concepto del producto: [`docs/concepto.md`](docs/concepto.md)
@@ -81,7 +82,7 @@ src/
 
 ## Varios celulares
 
-Los vendedores pueden usar su propio celular. Los cambios viajan cifrados de extremo a extremo por un servidor puente que no puede leerlos y los borra a los 7 días. El servidor está en la carpeta [`puente/`](puente/README.md), con los pasos para publicarlo. El detalle está en `docs/decisiones.md`.
+Los vendedores pueden usar su propio celular. Los cambios viajan cifrados de extremo a extremo por un servidor puente que no puede leerlos y los borra a los 7 días. Los costos no llegan al celular del vendedor, y el dueño puede quitarle el acceso a un celular. El servidor está en la carpeta [`puente/`](puente/README.md), con los pasos para publicarlo. El detalle está en `docs/decisiones.md`.
 
 ## App para Android
 

@@ -1,3 +1,4 @@
+import { deudasConProveedores } from '../../dominio/credito';
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import { abrirBase } from '../dexie/bd';
@@ -35,6 +36,9 @@ describe('datos de ejemplo', () => {
       expect(l.ventas!.some((v) => v.ticketId)).toBe(true);
     }
     expect(repuestosCarro.productos!.length).toBeGreaterThan(20);
+    // Combustible: compras a crédito con un pago parcial, y depósitos al banco.
+    expect(deudasConProveedores(combustible.compras!, combustible.pagosProveedores!)[0].saldo).toBeGreaterThan(0);
+    expect(combustible.movimientosCaja!.length).toBeGreaterThan(3);
   });
 
   it('ningún ejemplo vende más de lo que tiene', () => {
@@ -58,7 +62,7 @@ describe('datos de ejemplo', () => {
       // Cada cierre coincide con el cálculo de caja de ese día y ese punto.
       for (const c of lote.cierres!) {
         const delDia = <T extends { dia: string; puntoId: string }>(xs: T[]) => xs.filter((x) => x.dia === c.dia && x.puntoId === c.puntoId);
-        const caja = resumenCaja(c.fondoInicial, delDia(ventas), delDia(lote.abonos!), delDia(lote.gastos!));
+        const caja = resumenCaja(c.fondoInicial, delDia(ventas), delDia(lote.abonos!), delDia(lote.gastos!), [], delDia(lote.movimientosCaja ?? []), delDia(lote.pagosProveedores ?? []));
         expect(c.esperado).toBe(caja.esperado + (c.cuota ?? 0));
         expect(c.diferencia).toBe(c.contado - c.esperado);
       }

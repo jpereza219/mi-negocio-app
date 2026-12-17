@@ -27,12 +27,23 @@ android {
             keyAlias 'pruebas'
             keyPassword 'pruebas-mi-negocio'
         }
+        // Llave de subida a Google Play. Solo existe en los secretos de GitHub (nunca en el repositorio);
+        // la construcción la recibe en variables de entorno.
+        if (System.getenv('FIRMA_ARCHIVO')) {
+            subida {
+                storeFile file(System.getenv('FIRMA_ARCHIVO'))
+                storePassword System.getenv('FIRMA_CLAVE')
+                keyAlias System.getenv('FIRMA_ALIAS')
+                keyPassword System.getenv('FIRMA_CLAVE')
+            }
+        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.pruebas
         }
         release {
+            if (System.getenv('FIRMA_ARCHIVO')) signingConfig signingConfigs.subida
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

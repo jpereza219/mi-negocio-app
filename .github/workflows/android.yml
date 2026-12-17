@@ -16,6 +16,8 @@ concurrency:
 jobs:
   apk:
     runs-on: ubuntu-latest
+    env:
+      TIENE_FIRMA: ${{ secrets.FIRMA_LLAVE != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -50,6 +52,28 @@ jobs:
         with:
           name: mi-negocio-apk
           path: mi-negocio.apk
+      # Paquete para Google Play (AAB), firmado con la llave de subida. Solo si los secretos existen:
+      # FIRMA_LLAVE (el archivo .jks en base64), FIRMA_CLAVE y FIRMA_ALIAS. Ver docs/google-play.md.
+      - name: Construir el paquete para Google Play
+        id: aab
+        if: ${{ env.TIENE_FIRMA == 'true' }}
+        working-directory: android
+        env:
+          FIRMA_LLAVE: ${{ secrets.FIRMA_LLAVE }}
+          FIRMA_CLAVE: ${{ secrets.FIRMA_CLAVE }}
+          FIRMA_ALIAS: ${{ secrets.FIRMA_ALIAS }}
+          NUMERO_DE_VERSION: ${{ github.run_number }}
+        run: |
+          echo "$FIRMA_LLAVE" | base64 -d > "$RUNNER_TEMP/subida.jks"
+          export FIRMA_ARCHIVO="$RUNNER_TEMP/subida.jks"
+          for intento in 1 2 3; do ./gradlew bundleRelease --no-daemon && break; [ $intento = 3 ] && exit 1; sleep 60; done
+          cp app/build/outputs/bundle/release/app-release.aab ../caja-clara-${{ github.run_number }}.aab
+          rm -f "$RUNNER_TEMP/subida.jks"
+      - uses: actions/upload-artifact@v4
+        if: ${{ steps.aab.outcome == 'success' }}
+        with:
+          name: caja-clara-google-play
+          path: caja-clara-*.aab
       - name: Publicar en Releases
         env:
           GH_TOKEN: ${{ github.token }}
