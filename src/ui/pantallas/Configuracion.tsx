@@ -128,7 +128,7 @@ export function ConfigPuntos() {
     <Pantalla titulo={t.config.puntos} volver>
       <Boton icono="agregar" onClick={() => setEditar(nuevo())}>{t.config.nuevoPunto}</Boton>
       {puntos?.map((p) => (
-        <ElementoLista key={p.id} titulo={p.nombre} detalle={`${t.tiposPunto[p.tipo]} · ${t.config.fondoSugerido}: ${formatearMonto(p.fondoInicial)}`}
+        <ElementoLista key={p.id} titulo={p.nombre} detalle={`${t.tiposPunto[p.tipo]} · ${t.config.fondoSugerido}: ${formatearMonto(p.fondoInicial)}${p.cuotaDiaria ? ` · ${t.config.cuotaDiaria}: ${formatearMonto(p.cuotaDiaria)}` : ''}`}
           derecha={estado(p.activo)} onClick={() => setEditar(p)} />
       ))}
       {editar && <EditarPunto punto={editar} onCerrar={() => setEditar(undefined)} onGuardar={(p) => guardarPunto(repo, usuario, p)} />}
@@ -139,6 +139,7 @@ export function ConfigPuntos() {
 function EditarPunto({ punto, onGuardar, onCerrar }: { punto: Punto; onGuardar: (p: Punto) => Promise<void>; onCerrar: () => void }) {
   const [p, setP] = useState(punto);
   const [fondo, setFondo] = useState(montoATexto(punto.fondoInicial));
+  const [cuota, setCuota] = useState(punto.cuotaDiaria ? montoATexto(punto.cuotaDiaria) : '');
   const { guardar, error } = useGuardar();
   return (
     <Dialogo titulo={t.config.editarPunto} onCerrar={onCerrar}>
@@ -146,10 +147,11 @@ function EditarPunto({ punto, onGuardar, onCerrar }: { punto: Punto; onGuardar: 
       <Opciones etiqueta={t.config.tipoPunto} valor={p.tipo} onCambio={(tipo) => setP({ ...p, tipo })}
         opciones={[{ valor: 'fijo', texto: t.tiposPunto.fijo }, { valor: 'movil', texto: t.tiposPunto.movil }]} />
       <CampoNumerico etiqueta={t.config.fondoSugerido} ayuda={t.cierre.fondoAyuda} decimales={2} valor={fondo} onCambio={setFondo} mostrar={(v) => formatearMonto(leerMonto(v) ?? 0)} />
+      <CampoNumerico etiqueta={t.config.cuotaDiaria} ayuda={t.config.cuotaAyuda} decimales={2} valor={cuota} onCambio={setCuota} mostrar={(v) => formatearMonto(leerMonto(v) ?? 0)} />
       {p.tipo === 'fijo' && <Ubicacion valor={p.ubicacion} onCambio={(ubicacion) => setP({ ...p, ubicacion })} />}
       <Opciones oculta etiqueta={t.comun.activo} valor={p.activo ? 'si' : 'no'} onCambio={(v) => setP({ ...p, activo: v === 'si' })} opciones={opcionesActivo} />
       {error && <Aviso tipo="error">{error}</Aviso>}
-      <Boton icono="ok" onClick={() => guardar(() => onGuardar({ ...p, nombre: p.nombre.trim(), fondoInicial: leerMonto(fondo) ?? 0 }), onCerrar)}>{t.comun.guardar}</Boton>
+      <Boton icono="ok" onClick={() => guardar(() => onGuardar({ ...p, nombre: p.nombre.trim(), fondoInicial: leerMonto(fondo) ?? 0, cuotaDiaria: leerMonto(cuota) || undefined }), onCerrar)}>{t.comun.guardar}</Boton>
       <Boton variante="secundario" onClick={onCerrar}>{t.comun.cancelar}</Boton>
     </Dialogo>
   );

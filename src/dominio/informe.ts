@@ -49,7 +49,7 @@ export interface DatosDeInforme {
 }
 
 export function armarInforme(d: DatosDeInforme): Informe {
-  const resumen = resumenPeriodo(d.ventas, d.gastos, d.ajustes);
+  const resumen = resumenPeriodo(d.ventas, d.gastos, d.ajustes, d.cierres);
   const activas = vigentes(d.ventas);
 
   const gastos = new Map<string, Centavos>();

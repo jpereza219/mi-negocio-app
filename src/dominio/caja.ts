@@ -10,6 +10,8 @@ export interface ResumenCaja {
   retiros: Centavos;
   ingresos: Centavos;
   pagosProveedores: Centavos;
+  /** Cuota diaria del punto, si tiene. */
+  cuota?: Centavos;
   esperado: Centavos;
 }
 

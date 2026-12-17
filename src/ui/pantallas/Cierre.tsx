@@ -88,6 +88,7 @@ export function Cierre() {
         {caja.retiros > 0 && <Fila etiqueta={t.cierre.retiros} valor={formatearMonto(caja.retiros)} />}
         {caja.ingresos > 0 && <Fila etiqueta={t.cierre.ingresos} valor={formatearMonto(caja.ingresos)} />}
         {caja.pagosProveedores > 0 && <Fila etiqueta={t.cierre.pagosProveedores} valor={formatearMonto(caja.pagosProveedores)} />}
+        {!!caja.cuota && <Fila fuerte etiqueta={t.cierre.cuota} valor={formatearMonto(caja.cuota)} />}
       </Tarjeta>
       <Boton variante="secundario" icono="efectivo" onClick={() => navegar('/caja')}>{t.cierre.registrarRetiro}</Boton>
 
@@ -98,7 +99,7 @@ export function Cierre() {
         <Fila fuerte etiqueta={t.cierre.esperado} valor={formatearMonto(caja.esperado)} />
       </Tarjeta>
 
-      <CampoNumerico etiqueta={t.cierre.contado} ayuda={t.cierre.contadoAyuda} decimales={2} valor={contado}
+      <CampoNumerico etiqueta={caja.cuota ? t.cierre.entregado : t.cierre.contado} ayuda={caja.cuota ? t.cierre.entregadoAyuda : t.cierre.contadoAyuda} decimales={2} valor={contado}
         onCambio={(v) => { setContado(v); setError(''); }} mostrar={(v) => formatearMonto(leerMonto(v) ?? 0)} />
       {diferencia !== null && (
         <Aviso tipo={estadoDeDiferencia(diferencia) === 'falta' ? 'alerta' : 'exito'}>
@@ -136,8 +137,9 @@ export function Cierre() {
       {confirmar && diferencia !== null && (
         <Confirmacion titulo={t.cierre.resumen} textoConfirmar={t.cierre.confirmar} onConfirmar={guardar} onCancelar={() => setConfirmar(false)} error={error}>
           <Fila etiqueta={t.cierre.totalVendido} valor={formatearMonto(caja.totalVendido)} />
+          {!!caja.cuota && <Fila etiqueta={t.cierre.cuota} valor={formatearMonto(caja.cuota)} />}
           <Fila etiqueta={t.cierre.esperado} valor={formatearMonto(caja.esperado)} />
-          <Fila etiqueta={t.cierre.contado} valor={formatearMonto(contadoCentavos ?? 0)} />
+          <Fila etiqueta={caja.cuota ? t.cierre.entregado : t.cierre.contado} valor={formatearMonto(contadoCentavos ?? 0)} />
           <Fila fuerte etiqueta={t.cierre.diferencia} valor={textoDiferenciaCaja(diferencia)} tono={diferencia < 0 ? 'rojo' : 'verde'} />
           {mediciones.map((m) => (
             <Fila key={m.producto.id} etiqueta={m.producto.nombre} valor={textoDiferenciaInventario(m.diferencia, m.producto.unidad, m.alerta)} tono={m.alerta ? 'rojo' : 'verde'} />

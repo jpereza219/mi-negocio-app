@@ -65,8 +65,8 @@ class Simulador {
     return u;
   }
 
-  punto(nombre: string, tipo: Punto['tipo'], fondoInicial: number): Punto {
-    const p: Punto = { id: this.id(), negocioId: this.negocio.id, nombre, tipo, fondoInicial, activo: true, creadoEn: this.negocio.creadoEn };
+  punto(nombre: string, tipo: Punto['tipo'], fondoInicial: number, extra: Partial<Punto> = {}): Punto {
+    const p: Punto = { id: this.id(), negocioId: this.negocio.id, nombre, tipo, fondoInicial, activo: true, creadoEn: this.negocio.creadoEn, ...extra };
     this.lote.puntos.push(p);
     return p;
   }
@@ -139,7 +139,8 @@ class Simulador {
    */
   cerrar(vendedor: Usuario, dueno: Usuario, punto: Punto, productos: Producto[], faltaCaja: number, mermaPct: number | undefined, revisar: boolean) {
     const delDia = <T extends { dia: Dia; puntoId: string }>(xs: T[]) => xs.filter((x) => x.dia === this.dia && x.puntoId === punto.id);
-    const caja = resumenCaja(punto.fondoInicial, delDia(this.lote.ventas), delDia(this.lote.abonos), delDia(this.lote.gastos));
+    const base = resumenCaja(punto.fondoInicial, delDia(this.lote.ventas), delDia(this.lote.abonos), delDia(this.lote.gastos));
+    const caja = punto.cuotaDiaria ? { ...base, cuota: punto.cuotaDiaria, esperado: base.esperado + punto.cuotaDiaria } : base;
     const contado = Math.max(0, caja.esperado - faltaCaja);
     this.minuto = Math.max(this.minuto, 18 * 60);
     const cierre: Cierre = {
@@ -294,7 +295,8 @@ function mototaxis(hoy: Dia, r: ReturnType<typeof azar>): Lote {
   const inicio = fechaDe(sumarDias(hoy, -DIAS)).toISOString();
   const negocio = negocioBase('Mototaxis El Sitio (ejemplo)', inicio, undefined, 'mototaxi');
   const s = new Simulador(negocio, r);
-  const motos = [s.punto('Mototaxi 1', 'movil', 20000), s.punto('Mototaxi 2', 'movil', 20000)];
+  // Mototaxi 2 trabaja por cuota diaria: el chofer no registra cada viaje, entrega L 600 al día.
+  const motos = [s.punto('Mototaxi 1', 'movil', 20000), s.punto('Mototaxi 2', 'movil', 0, { cuotaDiaria: 60000 })];
   const dueno = s.usuario('Óscar Zelaya', 'dueno', undefined, '9500-0001');
   const choferes = [s.usuario('Kevin Mejía', 'vendedor', motos[0], '9500-0002'), s.usuario('Luis Andino', 'vendedor', motos[1], '9500-0003')];
   const corto = s.producto(dueno, { nombre: 'Viaje en la colonia', unidad: 'viaje', precio: 2500, umbralBajo: 0, presentaciones: [], servicio: true });
@@ -307,7 +309,7 @@ function mototaxis(hoy: Dia, r: ReturnType<typeof azar>): Lote {
     motos.forEach((moto, k) => {
       s.empezarDia(dia);
       const chofer = choferes[k];
-      const viajes = i === 0 ? r.entre(6, 10) : r.entre(22, 38);
+      const viajes = moto.cuotaDiaria ? 0 : i === 0 ? r.entre(6, 10) : r.entre(22, 38);
       for (let v = 0; v < viajes; v++) {
         const x = r.sig();
         const p = x < 0.75 ? corto : x < 0.92 ? largo : mandado;
@@ -315,7 +317,7 @@ function mototaxis(hoy: Dia, r: ReturnType<typeof azar>): Lote {
         const forma: FormaPago = credito ? 'credito' : r.prob(0.92) ? 'efectivo' : 'transferencia';
         s.vender(chofer, moto, p, 1000, p.precio, forma, credito ? r.uno(clientes) : undefined, undefined, r.entre(8, 22));
       }
-      s.gastar(dueno, moto, 'Gasolina', r.entre(5, 7) * 5000, true);
+      if (!moto.cuotaDiaria) s.gastar(dueno, moto, 'Gasolina', r.entre(5, 7) * 5000, true);
       if (i % 9 === k) s.gastar(dueno, moto, 'Cambio de aceite', 22000, false);
       if (i === 14 && k === 1) s.gastar(dueno, moto, 'Llanta trasera', 48000, false);
       if (i % 6 === 2 && k === 0) s.abonar(dueno, moto, 'efectivo');

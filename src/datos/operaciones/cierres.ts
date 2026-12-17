@@ -12,7 +12,10 @@ export async function prepararCierre(repo: Repositorio, negocioId: Id, puntoId: 
     repo.listar('ventas', filtro), repo.listar('abonos', filtro), repo.listar('gastos', filtro), repo.listar('ajustes', filtro),
     repo.listar('movimientosCaja', filtro), repo.listar('pagosProveedores', filtro),
   ]);
-  return resumenCaja(fondoInicial, ventas, abonos, gastos, ajustes, movimientos, pagos);
+  const caja = resumenCaja(fondoInicial, ventas, abonos, gastos, ajustes, movimientos, pagos);
+  const cuota = (await repo.obtener('puntos', puntoId))?.cuotaDiaria;
+  // Con cuota diaria, el encargado entrega la cuota además de lo que ya había que tener en caja.
+  return cuota ? { ...caja, cuota, esperado: caja.esperado + cuota } : caja;
 }
 
 export interface DatosDeCierre {

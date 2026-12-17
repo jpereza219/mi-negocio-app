@@ -51,6 +51,7 @@ describe('datos de ejemplo', () => {
       expect(ventas.filter((v) => v.formaPago === 'credito').every((v) => v.clienteId)).toBe(true);
       expect(lote.abonos!.length).toBeGreaterThan(0);
       expect(lote.cierres!.length).toBe(30 * lote.puntos!.length);
+      if (lote === mototaxis) expect(lote.cierres!.filter((c) => c.cuota === 60000)).toHaveLength(30);
       expect(lote.cierres!.some((c) => c.diferencia < 0)).toBe(true);
       expect(resumenPeriodo(ventas, lote.gastos!).ganancia).toBeGreaterThan(0);
 
@@ -58,7 +59,7 @@ describe('datos de ejemplo', () => {
       for (const c of lote.cierres!) {
         const delDia = <T extends { dia: string; puntoId: string }>(xs: T[]) => xs.filter((x) => x.dia === c.dia && x.puntoId === c.puntoId);
         const caja = resumenCaja(c.fondoInicial, delDia(ventas), delDia(lote.abonos!), delDia(lote.gastos!));
-        expect(c.esperado).toBe(caja.esperado);
+        expect(c.esperado).toBe(caja.esperado + (c.cuota ?? 0));
         expect(c.diferencia).toBe(c.contado - c.esperado);
       }
       // El inventario guardado coincide con compras − ventas ± ajustes.

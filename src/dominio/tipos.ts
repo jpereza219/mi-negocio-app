@@ -73,6 +73,11 @@ export interface Punto {
   fondoInicial: Centavos;
   /** Ubicación opcional de un punto fijo, tomada con el GPS del celular. */
   ubicacion?: { lat: number; lng: number };
+  /**
+   * Cuota diaria: lo que el encargado entrega cada día (por ejemplo, el chofer de un mototaxi).
+   * Si hay cuota, no hace falta registrar cada viaje: el cierre compara lo entregado con la cuota.
+   */
+  cuotaDiaria?: Centavos;
   activo: boolean;
   creadoEn: string;
 }
@@ -243,6 +248,8 @@ export interface Cierre extends Movimiento {
   ingresos?: Centavos;
   /** Pagos a proveedores hechos con dinero de la caja. */
   pagosProveedores?: Centavos;
+  /** Cuota diaria del punto el día del cierre; se suma al dinero esperado. */
+  cuota?: Centavos;
   esperado: Centavos;
   contado: Centavos;
   diferencia: Centavos;

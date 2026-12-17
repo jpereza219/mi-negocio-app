@@ -52,7 +52,7 @@ export function Panel() {
   const filtrando = elegidos.length > 0;
   const deElegidos = <T extends { productoId?: string }>(xs: T[]) => (filtrando ? xs.filter((x) => x.productoId && elegidos.includes(x.productoId)) : xs);
   const ventas = deElegidos(datos.ventas);
-  const r = resumenPeriodo(ventas, filtrando ? [] : datos.gastos, deElegidos(datos.ajustes));
+  const r = resumenPeriodo(ventas, filtrando ? [] : datos.gastos, deElegidos(datos.ajustes), filtrando ? [] : datos.cierres);
   const conVentas = datos.productos.filter((p) => datos.ventas.some((v) => v.productoId === p.id));
   const alternar = (id: string) => setElegidos((xs) => (xs.includes(id) ? xs.filter((x) => x !== id) : [...xs, id]));
   const nombrePunto = puntoId ? puntos.find((p) => p.id === puntoId)?.nombre ?? '' : t.panel.todosLosPuntos;
@@ -111,6 +111,7 @@ export function Panel() {
       )}
       <div className="grid grid-cols-2 gap-2">
         <Cifra titulo={t.panel.totalVendido} valor={formatearMonto(r.totalVendido)} tono="verde" ancha />
+        {r.cuotas > 0 && <Cifra titulo={t.panel.cuotas} valor={formatearMonto(r.cuotas)} ancha />}
         <Cifra titulo={t.panel.ganancia} valor={formatearMonto(r.ganancia)} tono={r.ganancia < 0 ? 'rojo' : undefined} />
         {!filtrando && <Cifra titulo={t.panel.gastos} valor={formatearMonto(r.gastos)} />}
         {!filtrando && <Cifra titulo={t.panel.gananciaDespues} valor={formatearMonto(r.gananciaDespuesDeGastos)} tono={r.gananciaDespuesDeGastos < 0 ? 'rojo' : undefined} ancha />}

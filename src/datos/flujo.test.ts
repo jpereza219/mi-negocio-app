@@ -6,7 +6,7 @@ import { ErrorDeNegocio } from './errores';
 import type { Repositorio } from './repositorio';
 import {
   aceptarDiferenciaDeInventario, ajustarVentaCerrada, anularVenta, cerrarDia, crearNegocio, guardarProducto,
-  guardarUsuario, marcarRevisado, nuevoId, registrarAbono, registrarCompra, registrarGasto, registrarMovimientoCaja, registrarPagoProveedor,
+  guardarPunto, guardarUsuario, marcarRevisado, nuevoId, registrarAbono, registrarCompra, registrarGasto, registrarMovimientoCaja, registrarPagoProveedor,
   registrarVenta, registrarVentas, restablecerPin, nuevoCodigoDelNegocio,
 } from './operaciones';
 import { cantidadPorMonto, totalPorCantidad } from '../dominio/precio';
@@ -231,6 +231,18 @@ describe('caja y proveedores', () => {
     expect(cierre.esperado).toBe(50000 + 30000 + 2000 - 15000);
     expect(cierre.diferencia).toBe(0);
     await falla(registrarMovimientoCaja(repo, dueno, { puntoId: punto.id, tipo: 'retiro', monto: 100, ahora }), 'diaCerrado');
+  });
+
+  it('cuota diaria: el cierre espera la cuota y el panel la cuenta como ingreso', async () => {
+    await guardarPunto(repo, dueno, { ...punto, fondoInicial: 0, cuotaDiaria: 60000 });
+    const cierre = await cerrarDia(repo, vendedor, { puntoId: punto.id, fondoInicial: 0, contado: 55000, ahora });
+    expect(cierre.cuota).toBe(60000);
+    expect(cierre.esperado).toBe(60000);
+    expect(cierre.diferencia).toBe(-5000);
+    const r = resumenPeriodo([], [], [], await repo.listar('cierres', { negocioId: negocio.id }));
+    expect(r.cuotas).toBe(60000);
+    expect(r.totalVendido).toBe(60000);
+    expect(r.ganancia).toBe(60000);
   });
 
   it('el vendedor no registra movimientos de otro punto ni montos en cero', async () => {

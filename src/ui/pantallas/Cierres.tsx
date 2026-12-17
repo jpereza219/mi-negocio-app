@@ -106,8 +106,9 @@ export function DetalleDeCierre({ cierre }: { cierre: Cierre }) {
         {!!cierre.retiros && <Fila etiqueta={t.cierre.retiros} valor={formatearMonto(-cierre.retiros)} />}
         {!!cierre.ingresos && <Fila etiqueta={t.cierre.ingresos} valor={formatearMonto(cierre.ingresos)} />}
         {!!cierre.pagosProveedores && <Fila etiqueta={t.cierre.pagosProveedores} valor={formatearMonto(-cierre.pagosProveedores)} />}
+        {!!cierre.cuota && <Fila etiqueta={t.cierre.cuota} valor={formatearMonto(cierre.cuota)} />}
         <Fila fuerte etiqueta={t.cierre.esperado} valor={formatearMonto(cierre.esperado)} />
-        <Fila fuerte etiqueta={t.cierre.contado} valor={formatearMonto(cierre.contado)} />
+        <Fila fuerte etiqueta={cierre.cuota ? t.cierre.entregado : t.cierre.contado} valor={formatearMonto(cierre.contado)} />
       </Tarjeta>
       <Aviso tipo={cierre.diferencia < 0 ? 'alerta' : 'exito'}>{t.cierre.diferencia}: {textoDiferenciaCaja(cierre.diferencia)}</Aviso>
 

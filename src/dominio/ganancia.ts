@@ -1,6 +1,6 @@
 import { costoDe } from './costo';
 import { totalPorCantidad } from './precio';
-import type { Ajuste, Centavos, Compra, Gasto, Milesimas, Venta } from './tipos';
+import type { Ajuste, Centavos, Cierre, Compra, Gasto, Milesimas, Venta } from './tipos';
 
 export const vigentes = (ventas: Venta[]): Venta[] => ventas.filter((v) => !v.anulada);
 
@@ -11,7 +11,10 @@ export function gananciaDeVenta(v: Venta): Centavos {
 }
 
 export interface ResumenPeriodo {
+  /** Incluye las cuotas diarias de los cierres. */
   totalVendido: Centavos;
+  /** Cuotas diarias de los cierres del periodo (mototaxis con cuota). */
+  cuotas: Centavos;
   costoVendido: Centavos;
   ganancia: Centavos;
   gastos: Centavos;
@@ -24,10 +27,11 @@ export interface ResumenPeriodo {
 /**
  * Resumen de un periodo. Los ajustes de venta corrigen el total vendido
  * (y por lo tanto la ganancia) sin tocar las ventas ya cerradas.
+ * Las cuotas diarias de los cierres cuentan como ingreso sin costo.
  */
-export function resumenPeriodo(ventas: Venta[], gastos: Gasto[], ajustes: Ajuste[] = []): ResumenPeriodo {
+export function resumenPeriodo(ventas: Venta[], gastos: Gasto[], ajustes: Ajuste[] = [], cierres: Pick<Cierre, 'cuota'>[] = []): ResumenPeriodo {
   const r: ResumenPeriodo = {
-    totalVendido: 0, costoVendido: 0, ganancia: 0, gastos: 0,
+    totalVendido: 0, cuotas: 0, costoVendido: 0, ganancia: 0, gastos: 0,
     gananciaDespuesDeGastos: 0, numeroDeVentas: 0, unidadesPorProducto: {},
   };
   for (const v of vigentes(ventas)) {
@@ -37,6 +41,8 @@ export function resumenPeriodo(ventas: Venta[], gastos: Gasto[], ajustes: Ajuste
     r.unidadesPorProducto[v.productoId] = (r.unidadesPorProducto[v.productoId] ?? 0) + v.cantidad;
   }
   for (const a of ajustes) if (a.tipo === 'venta') r.totalVendido += a.monto ?? 0;
+  r.cuotas = cierres.reduce((s, c) => s + (c.cuota ?? 0), 0);
+  r.totalVendido += r.cuotas;
   r.gastos = gastos.reduce((s, g) => s + g.monto, 0);
   r.ganancia = r.totalVendido - r.costoVendido;
   r.gananciaDespuesDeGastos = r.ganancia - r.gastos;
