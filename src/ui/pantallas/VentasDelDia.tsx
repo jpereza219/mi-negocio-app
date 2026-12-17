@@ -9,7 +9,7 @@ import type { Producto, Venta } from '../../dominio/tipos';
 import { useSesion } from '../../sesion/Sesion';
 import { EstadoDeConexion } from './Celulares';
 import { t } from '../../textos/es';
-import { Aviso, Boton, Campo, CampoNumerico, Confirmacion, Dialogo, Etiqueta, Fila, ImagenAdjunta, Pantalla, Tarjeta, Titulo } from '../componentes';
+import { Aviso, Boton, Campo, CampoNumerico, Confirmacion, Dialogo, Etiqueta, Fila, ImagenAdjunta, Pantalla, Tarjeta, Titulo, verAyudaDeNuevo } from '../componentes';
 import { SelectorDeTema } from '../componentes/SelectorDeTema';
 import { SelectorDePunto } from '../componentes/SelectorDePunto';
 import { cant, mensajeDeError } from '../formato';
@@ -49,6 +49,7 @@ export function VentasDelDia() {
   return (
     <Pantalla titulo={titulo} volver={esDueno}>
       {!esDueno && <Boton variante="secundario" icono="efectivo" onClick={() => navegar('/caja')}>{t.caja.titulo}</Boton>}
+      {!esDueno && <Boton variante="secundario" icono="info" onClick={() => { verAyudaDeNuevo(usuario.id); navegar('/venta'); }}>{t.ayudaVenta.verDeNuevo}</Boton>}
       {esDueno && (
         <>
           <SelectorDePunto />

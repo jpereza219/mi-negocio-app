@@ -4,7 +4,7 @@ import { CORREO_CONTACTO, VERSION_APP } from '../../config';
 import { SelectorDeTema } from '../componentes/SelectorDeTema';
 import { useSesion } from '../../sesion/Sesion';
 import { t } from '../../textos/es';
-import { AvisosDeCambios, Boton, CrearCodigo, ElementoLista, Pantalla } from '../componentes';
+import { AvisosDeCambios, Boton, CrearCodigo, ElementoLista, Pantalla, verAyudaDeNuevo } from '../componentes';
 import { EstadoDeConexion } from './Celulares';
 
 export function Mas() {
@@ -19,6 +19,7 @@ export function Mas() {
       <ElementoLista icono="gasto" titulo={t.mas.gastos} onClick={() => navegar('/gastos')} />
       <ElementoLista icono="efectivo" titulo={t.caja.titulo} onClick={() => navegar('/caja')} />
       <ElementoLista icono="cierre" titulo={t.mas.cierres} onClick={() => navegar('/cierres')} />
+      <ElementoLista icono="info" titulo={t.ayudaVenta.verDeNuevo} onClick={() => { verAyudaDeNuevo(usuario.id); navegar('/venta'); }} />
       <ElementoLista icono="dia" titulo={t.mas.ventasDelDia} onClick={() => navegar('/ventas-del-dia')} />
       <ElementoLista icono="config" titulo={t.mas.configuracion} onClick={() => navegar('/configuracion')} />
       <ElementoLista icono="celular" titulo={t.celulares.titulo} onClick={() => navegar('/celulares')} />

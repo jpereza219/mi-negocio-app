@@ -43,12 +43,13 @@ describe('lista de productos en archivo', () => {
     const igual = planDeCatalogo(otraVez.filas, productos);
     expect([igual.nuevos.length, igual.cambios.length, igual.sinCambios]).toEqual([0, 0, 1]);
 
-    const { filas } = leerCatalogo('nombre,codigo,unidad,precio,inventario,costo\nCadena,CD-1,unidad,450,4,1200\nBujía NGK,,unidad,85,,');
+    const { filas } = leerCatalogo('nombre,codigo,unidad,precio,inventario,costo,servicio\nCadena,CD-1,unidad,450,4,1200,\nBujía NGK,,unidad,85,,\nMano de obra,,servicio,200,,,si');
     await aplicarCatalogo(repo, dueno, planDeCatalogo(filas, productos), punto.id);
     const despues = await repo.listar('productos', { negocioId: dueno.negocioId });
     const cadena = despues.find((p) => p.nombre === 'Cadena')!;
     expect(cadena.codigo).toBe('CD-1');
     expect((await repo.obtener('existencias', idExistencia(punto.id, cadena.id)))?.cantidad).toBe(4000);
-    expect(despues).toHaveLength(3);
+    expect(despues).toHaveLength(4);
+    expect(despues.find((p) => p.nombre === 'Mano de obra')?.servicio).toBe(true);
   });
 });

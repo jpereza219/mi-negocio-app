@@ -174,17 +174,35 @@ export const t = {
     nombreArchivo: 'formulario-mi-negocio',
   },
 
+  ayudaVenta: {
+    titulo: 'Ayuda para vender',
+    paso: (n: number, de: number) => `Paso ${n} de ${de}`,
+    pasos: {
+      producto: 'Primero toque el producto que vende.',
+      teclado: 'Escriba la cantidad con el teclado, o toque un botón redondo para una cantidad frecuente. Arriba se ve el total.',
+      pago: 'Aquí elige cómo pagó el cliente. Efectivo ya viene elegido.',
+      registrar: 'Toque Registrar, revise el resumen y toque Confirmar. ¡Así de fácil!',
+    },
+    siguiente: 'Siguiente',
+    saltar: 'Saltar',
+    entendido: 'Entendido',
+    verDeNuevo: 'Ver la ayuda para vender',
+  },
+
   catalogo: {
     titulo: 'Cargar o cambiar productos con un archivo',
     ayuda: 'Para negocios con muchos productos. Descargue la lista, cambie precios o agregue filas en una hoja de cálculo (Excel o Google Sheets) y vuelva a cargarla. Los productos se reconocen por el código o por el nombre.',
     descargar: 'Descargar lista de productos',
     cargar: 'Cargar lista de productos',
     archivo: 'productos',
-    columnas: ['nombre', 'codigo', 'unidad', 'precio', 'inventario', 'costo'],
+    columnas: ['nombre', 'codigo', 'unidad', 'precio', 'inventario', 'costo', 'servicio'],
+    si: 'si',
+    servicioSinInventario: 'un servicio no lleva inventario.',
     instrucciones: [
       '# Una fila por producto. No cambie los títulos. Guarde el archivo como CSV.',
       '# unidad: litro, galon, barril, viaje, cilindro o unidad. precio: precio de venta por unidad.',
       '# inventario y costo: solo para productos nuevos. costo es lo que pagó por todo ese inventario.',
+      '# servicio: escriba si cuando no lleva inventario (viajes, mano de obra).',
     ],
     ejemplo: { nombre: 'Filtro de aceite', codigo: 'FA-100' },
     sinTitulos: 'No se encontraron los títulos "nombre" y "precio" en la primera fila. Use la lista descargada.',

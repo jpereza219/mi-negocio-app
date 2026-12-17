@@ -13,6 +13,7 @@ import {
   Aviso, AvisoFlotante, Boton, Campo, CampoFoto, Confirmacion, Dialogo, Fila, Icono, ImagenAdjunta, Opciones, Pantalla, Tarjeta, Teclado, ValoresRapidos, type NombreIcono,
 } from '../componentes';
 import { SelectorDePunto } from '../componentes/SelectorDePunto';
+import { AyudaDeVenta } from '../componentes/AyudaDeVenta';
 import { cant, mensajeDeError, unidadPlural, unidadSingular } from '../formato';
 import { textoDeRecibo } from '../recibo';
 import { enviarPorWhatsApp } from '../whatsapp';
@@ -190,8 +191,9 @@ export function Venta() {
       <SelectorDePunto oculta />
       {datos.cerrado && <Aviso tipo="info">{t.venta.diaCerrado}</Aviso>}
 
+      <AyudaDeVenta usuarioId={usuario.id} />
       {muchos ? (
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-2" data-ayuda="producto">
           <Campo etiquetaOculta etiqueta={t.venta.buscarProducto} valor={buscar} onCambio={setBuscar} maximo={40} />
           {encontrados.length === 0 && <p className="text-slate-700">{t.venta.sinResultados}</p>}
           <div className="grid grid-cols-2 gap-2" role="group" aria-label={t.comun.producto}>
@@ -206,9 +208,11 @@ export function Venta() {
           </div>
         </div>
       ) : datos.productos.length > 1 && (
-        <Opciones oculta etiqueta={t.comun.producto} valor={producto.id} onCambio={elegirProducto}
-          columnas={datos.productos.length === 2 || datos.productos.length === 4 ? 2 : 3}
-          opciones={datos.productos.map((p) => ({ valor: p.id, texto: p.nombre, icono: iconoDe(p, negocio.giro) }))} />
+        <div data-ayuda="producto">
+          <Opciones oculta etiqueta={t.comun.producto} valor={producto.id} onCambio={elegirProducto}
+            columnas={datos.productos.length === 2 || datos.productos.length === 4 ? 2 : 3}
+            opciones={datos.productos.map((p) => ({ valor: p.id, texto: p.nombre, icono: iconoDe(p, negocio.giro) }))} />
+        </div>
       )}
       {/* Unidad y "por monto" en una sola fila: litro · barril · galón · Por monto. */}
       {(producto.presentaciones.length > 0 || conMonto) && (
@@ -254,9 +258,11 @@ export function Venta() {
         </div>
       </div>
 
-      <ValoresRapidos etiqueta={modoReal === 'cantidad' ? t.venta.cantidadesRapidas(unidadPlural(unidadVenta)) : t.venta.montosRapidos}
-        valores={rapidos} onElegir={(v) => { setTexto(v); limpiar(); }} />
-      <Teclado valor={texto} onCambio={(v) => { setTexto(v); limpiar(); }} decimales={modoReal === 'cantidad' ? 3 : 2} compacto />
+      <div className="flex flex-col gap-2" data-ayuda="teclado">
+        <ValoresRapidos etiqueta={modoReal === 'cantidad' ? t.venta.cantidadesRapidas(unidadPlural(unidadVenta)) : t.venta.montosRapidos}
+          valores={rapidos} onElegir={(v) => { setTexto(v); limpiar(); }} />
+        <Teclado valor={texto} onCambio={(v) => { setTexto(v); limpiar(); }} decimales={modoReal === 'cantidad' ? 3 : 2} compacto />
+      </div>
       {error && <Aviso tipo="error">{error}</Aviso>}
 
       {variosProductos && (
@@ -299,12 +305,12 @@ export function Venta() {
       {/* Barra fija sobre el menú de abajo: forma de pago, cliente y registrar, siempre a la vista. */}
       <div className="sticky z-10 -mx-3 px-3 pt-1.5 pb-2 flex gap-2 fijo-sobre-barra">
         <BotonChico icono={ICONOS_PAGO[formaPago]} texto={t.formasPago[formaPago]}
-          etiqueta={`${t.venta.formaDePago}: ${t.formasPago[formaPago]}`} onClick={() => setDialogo('pago')} />
+          etiqueta={`${t.venta.formaDePago}: ${t.formasPago[formaPago]}`} onClick={() => setDialogo('pago')} ayuda="pago" />
         {conCliente && (
           <BotonChico icono="usuario" texto={cliente?.nombre ?? t.venta.cliente}
             etiqueta={`${t.venta.cliente}: ${cliente?.nombre ?? t.venta.sinCliente}`} onClick={() => setDialogo('cliente')} />
         )}
-        <Boton icono="ok" disabled={datos.cerrado} onClick={pedirConfirmacion} className="flex-1 px-2 leading-tight">
+        <Boton icono="ok" disabled={datos.cerrado} onClick={pedirConfirmacion} className="flex-1 px-2 leading-tight" data-ayuda="registrar">
           {totalBoton > 0 ? <>{t.venta.registrarCorto}<span className="block tabular-nums">{formatearMonto(totalBoton)}</span></> : t.venta.registrar}
         </Boton>
       </div>
@@ -367,9 +373,9 @@ function CambiarPrecio({ unidad, lista, actual, onListo, onCerrar }: { unidad: U
 }
 
 /** Botón angosto con ícono arriba y texto corto abajo, para la barra fija de la venta. */
-function BotonChico({ icono, texto, etiqueta, onClick }: { icono: NombreIcono; texto: string; etiqueta: string; onClick: () => void }) {
+function BotonChico({ icono, texto, etiqueta, onClick, ayuda }: { icono: NombreIcono; texto: string; etiqueta: string; onClick: () => void; ayuda?: string }) {
   return (
-    <button type="button" onClick={onClick} aria-label={etiqueta}
+    <button type="button" onClick={onClick} aria-label={etiqueta} data-ayuda={ayuda}
       className="relieve w-[4.75rem] shrink-0 min-h-12 px-1 py-1 rounded-xl border-2 border-slate-400 bg-superficie text-xs font-semibold leading-tight
         flex flex-col items-center justify-center gap-0.5 text-center break-words active:bg-slate-200">
       <Icono nombre={icono} className="size-5" /><span className="max-w-full line-clamp-2">{texto}</span>

@@ -30,12 +30,12 @@ function unidadDe(texto: string): Unidad | undefined {
 /** La lista actual, lista para abrir en una hoja de cálculo. Inventario y costo van vacíos: solo sirven para productos nuevos. */
 export function generarCatalogo(productos: Producto[]): string {
   const activos = productos.filter((p) => p.activo).sort((a, b) => a.nombre.localeCompare(b.nombre));
-  const filas = activos.map((p) => [p.nombre, p.codigo ?? '', t.unidades[p.unidad][0], montoATexto(p.precio), '', '']);
-  if (!filas.length) filas.push([C.ejemplo.nombre, C.ejemplo.codigo, t.unidades.unidad[0], '150.00', '10', '1000.00']);
+  const filas = activos.map((p) => [p.nombre, p.codigo ?? '', t.unidades[p.unidad][0], montoATexto(p.precio), '', '', p.servicio ? C.si : '']);
+  if (!filas.length) filas.push([C.ejemplo.nombre, C.ejemplo.codigo, t.unidades.unidad[0], '150.00', '10', '1000.00', '']);
   return aCsv(C.columnas, [...C.instrucciones.map((i) => [i]), ...filas]);
 }
 
-export interface FilaCatalogo { n: number; nombre: string; codigo?: string; unidad: Unidad; precio: Centavos; inventario: Milesimas; costo: Centavos }
+export interface FilaCatalogo { n: number; nombre: string; codigo?: string; unidad: Unidad; precio: Centavos; inventario: Milesimas; costo: Centavos; servicio: boolean }
 
 /** Lee el archivo. Las filas con error se informan con su número y no se cargan. */
 export function leerCatalogo(texto: string): { filas: FilaCatalogo[]; errores: string[] } {
@@ -64,7 +64,9 @@ export function leerCatalogo(texto: string): { filas: FilaCatalogo[]; errores: s
     if (inventario === null || inventario < 0) { error(t.plantilla.numeroInvalido('inventario')); continue; }
     if (costo === null || costo < 0) { error(t.plantilla.numeroInvalido('costo')); continue; }
     if (inventario > 0 && costo <= 0) { error(t.plantilla.costoFaltante); continue; }
-    leidas.push({ n, nombre, codigo: celda('codigo') || undefined, unidad, precio, inventario, costo });
+    const servicio = ['si', 's', 'x', '1'].includes(normal(celda('servicio')));
+    if (servicio && inventario > 0) { error(C.servicioSinInventario); continue; }
+    leidas.push({ n, nombre, codigo: celda('codigo') || undefined, unidad, precio, inventario, costo, servicio });
   }
   return { filas: leidas, errores };
 }
@@ -100,7 +102,7 @@ export async function aplicarCatalogo(repo: Repositorio, usuario: Usuario, plan:
   for (const fila of plan.nuevos) {
     const producto: Producto = {
       id: nuevoId(), negocioId: usuario.negocioId, nombre: fila.nombre.trim(), codigo: fila.codigo, unidad: fila.unidad, precio: fila.precio,
-      umbralBajo: 0, presentaciones: [], activo: true, creadoEn: ahora.toISOString(),
+      umbralBajo: 0, presentaciones: [], servicio: fila.servicio || undefined, activo: true, creadoEn: ahora.toISOString(),
     };
     await guardarProducto(repo, usuario, producto, ahora);
     if (fila.inventario > 0) {

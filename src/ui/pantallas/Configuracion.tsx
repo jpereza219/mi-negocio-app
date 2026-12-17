@@ -298,6 +298,13 @@ function ListaEnArchivo({ productos }: { productos: Producto[] }) {
             <Selector etiqueta={C.dondeInventario(conInventario)} valor={destino} onCambio={setDestino} opciones={puntos.map((p) => ({ valor: p.id, texto: p.nombre }))} />
           )}
           {plan.nuevos.length + plan.cambios.length === 0 && <p className="py-2 font-medium">{C.nadaQueCambiar}</p>}
+          {errores.length > 0 && (
+            <Aviso tipo="alerta">
+              <p className="font-semibold">{C.conErrores(errores.length)}</p>
+              <ul className="list-disc pl-5">{errores.slice(0, 3).map((e) => <li key={e}>{e}</li>)}</ul>
+              {errores.length > 3 && <p>{C.masErrores(errores.length - 3)}</p>}
+            </Aviso>
+          )}
         </Confirmacion>
       )}
     </details>
