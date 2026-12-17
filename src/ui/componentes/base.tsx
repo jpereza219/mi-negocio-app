@@ -81,7 +81,7 @@ interface PropsCampo {
   onCambio: (v: string) => void;
   ayuda?: string;
   opcional?: boolean;
-  tipo?: 'text' | 'tel' | 'date';
+  tipo?: 'text' | 'tel' | 'date' | 'password';
   /** La etiqueta solo la leen los lectores de pantalla; se ve como texto de ayuda dentro del campo. */
   etiquetaOculta?: boolean;
   maximo?: number;
@@ -296,4 +296,17 @@ export function ImagenAdjunta({ id, alt, className = 'max-h-64 rounded-xl border
   }, [id]);
   const url = useUrlDeBlob(blob);
   return url ? <img src={url} alt={alt} className={className} /> : null;
+}
+
+/** Botón que abre el selector de archivos del celular (Drive, descargas, WhatsApp…). */
+export function BotonArchivo({ texto, icono = 'archivo', accept, onArchivo, variante = 'primario' }: {
+  texto: string; icono?: NombreIcono; accept?: string; onArchivo: (archivo: File) => void; variante?: 'primario' | 'secundario';
+}) {
+  return (
+    <label className={`min-h-12 px-4 py-2 rounded-xl font-semibold flex items-center justify-center gap-2 cursor-pointer text-center
+      has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-amber-500 ${ESTILOS[variante]}`}>
+      <Icono nombre={icono} />{texto}
+      <input type="file" accept={accept} className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) onArchivo(f); e.target.value = ''; }} />
+    </label>
+  );
 }

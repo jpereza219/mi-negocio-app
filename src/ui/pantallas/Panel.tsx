@@ -1,3 +1,4 @@
+import { RecordatorioDeCopia } from './Copia';
 import { useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ajustarInventario, repo, useConsulta } from '../../datos';
@@ -82,6 +83,7 @@ export function Panel() {
   return (
     <Pantalla titulo={t.panel.titulo}>
       <AvisosDeCambios />
+      <RecordatorioDeCopia />
       <Opciones etiqueta={t.panel.periodo} valor={periodo} onCambio={setPeriodo} opciones={[
         { valor: 'hoy', texto: t.panel.hoy }, { valor: 'semana', texto: t.panel.semana },
         { valor: 'mes', texto: t.panel.mes }, { valor: 'rango', texto: t.panel.rango },

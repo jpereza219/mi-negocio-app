@@ -16,7 +16,7 @@ type Foto = { __foto: string; tipo: string };
 const esFoto = (v: unknown): v is Foto => !!v && typeof v === 'object' && '__foto' in v;
 
 /** Convierte las fotos a texto para poder enviarlas dentro del mensaje. */
-async function aTexto(registros: Registros): Promise<RegistrosEnTexto> {
+export async function aTexto(registros: Registros): Promise<RegistrosEnTexto> {
   const salida: RegistrosEnTexto = {};
   for (const n of TABLAS_ENVIADAS) {
     const lista = registros[n];
@@ -31,7 +31,7 @@ async function aTexto(registros: Registros): Promise<RegistrosEnTexto> {
   }
   return salida;
 }
-function deTexto(registros: RegistrosEnTexto): Registros {
+export function deTexto(registros: RegistrosEnTexto): Registros {
   const salida: Record<string, unknown> = {};
   for (const n of TABLAS_ENVIADAS) {
     const lista = registros[n];

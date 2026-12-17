@@ -7,6 +7,7 @@ import { ConfigNegocio, ConfigProductos, ConfigPuntos, ConfigTransferencia, Conf
 import { ClienteCredito, Credito } from './ui/pantallas/Credito';
 import { Caja } from './ui/pantallas/Caja';
 import { Celulares } from './ui/pantallas/Celulares';
+import { Copia } from './ui/pantallas/Copia';
 import { Entrada } from './ui/pantallas/Entrada';
 import { Gastos } from './ui/pantallas/Gastos';
 import { Mas } from './ui/pantallas/Mas';
@@ -33,6 +34,7 @@ function Rutas() {
           <Route path="/panel" element={<Panel />} />
           <Route path="/mas" element={<Mas />} />
           <Route path="/celulares" element={<Celulares />} />
+          <Route path="/copia" element={<Copia />} />
           <Route path="/compras" element={<Compras />} />
           <Route path="/compras/nueva" element={<NuevaCompra />} />
           <Route path="/gastos" element={<Gastos />} />

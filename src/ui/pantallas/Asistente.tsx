@@ -6,7 +6,7 @@ import { formatearMonto, leerMonto, montoATexto } from '../../dominio/dinero';
 import { BASE_DE_GIRO, GIROS, type DatosIniciales, type Giro } from '../../dominio/inicio';
 import { UNIDADES, type Presentacion, type Unidad, type Usuario } from '../../dominio/tipos';
 import { t } from '../../textos/es';
-import { Aviso, Boton, Campo, CampoNumerico, ElementoLista, Encabezado, Fila, Icono, MostrarCodigo, Opciones, Selector, Tarjeta } from '../componentes';
+import { Aviso, Boton, BotonArchivo, Campo, CampoNumerico, ElementoLista, Encabezado, Fila, MostrarCodigo, Opciones, Selector, Tarjeta } from '../componentes';
 import { descargarArchivo } from '../exportar';
 import { aplicarGiro, ICONO_GIRO } from '../giro';
 import { cant, mensajeDeError, unidadSingular } from '../formato';
@@ -148,12 +148,7 @@ export function Asistente({ onListo, onSalir, desdeArchivo }: { onListo: (u: Usu
           <>
             <p className="text-lg">{A.archivoAyuda}</p>
             <Boton variante="secundario" icono="descargar" onClick={() => descargarArchivo(`${A.nombreArchivo}.csv`, generarPlantilla())}>{A.descargarFormulario}</Boton>
-            <label className="relieve [--relieve:#1e3a8a] min-h-12 px-4 py-2 rounded-xl bg-blue-700 text-white font-semibold flex items-center justify-center gap-2 cursor-pointer
-              has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-amber-500">
-              <Icono nombre="archivo" />{A.cargarFormulario}
-              <input type="file" accept=".csv,text/csv,text/plain,text/comma-separated-values" className="sr-only"
-                onChange={(e) => { void cargarArchivo(e.target.files?.[0]); e.target.value = ''; }} />
-            </label>
+            <BotonArchivo texto={A.cargarFormulario} accept=".csv,text/csv,text/plain,text/comma-separated-values" onArchivo={(f) => void cargarArchivo(f)} />
             {erroresArchivo.length > 0 && (
               <Aviso tipo="error">
                 <p>{A.archivoErrores}</p>

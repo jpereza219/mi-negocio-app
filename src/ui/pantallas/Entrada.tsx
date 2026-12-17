@@ -8,10 +8,11 @@ import { SelectorDeTema } from '../componentes/SelectorDeTema';
 import { mensajeDeError } from '../formato';
 import { Asistente } from './Asistente';
 import { Unirse } from './Celulares';
+import { Restaurar } from './Copia';
 import { usuarioFijo } from '../../sinc/automatico';
 import { ICONO_GIRO } from '../giro';
 
-type Paso = { tipo: 'inicio' } | { tipo: 'unirse'; codigo?: string } | { tipo: 'nuevo'; archivo?: boolean } | { tipo: 'usuarios'; negocio: Negocio } | { tipo: 'pin'; negocio: Negocio; usuario: Usuario };
+type Paso = { tipo: 'inicio' } | { tipo: 'restaurar' } | { tipo: 'unirse'; codigo?: string } | { tipo: 'nuevo'; archivo?: boolean } | { tipo: 'usuarios'; negocio: Negocio } | { tipo: 'pin'; negocio: Negocio; usuario: Usuario };
 
 /** Pantalla de entrada: elegir negocio y usuario, y escribir el PIN. */
 export function Entrada({ onEntrar }: { onEntrar: (u: Usuario) => void }) {
@@ -31,6 +32,19 @@ export function Entrada({ onEntrar }: { onEntrar: (u: Usuario) => void }) {
         const usuario = usuarioId ? await repo.obtener('usuarios', usuarioId) : undefined;
         setPaso(usuario ? { tipo: 'pin', negocio, usuario } : { tipo: 'usuarios', negocio });
       }} />;
+  }
+  if (paso.tipo === 'restaurar') {
+    return (
+      <div className="min-h-dvh max-w-md mx-auto flex flex-col">
+        <Encabezado titulo={t.copia.restaurarTitulo} volver={() => setPaso({ tipo: 'inicio' })} />
+        <main className="p-4 seguro-pie flex flex-col gap-3">
+          <Restaurar onListo={async (id) => {
+            const n = await repo.obtener('negocios', id);
+            if (n) setTimeout(() => setPaso({ tipo: 'usuarios', negocio: n }), 1500);
+          }} />
+        </main>
+      </div>
+    );
   }
   if (paso.tipo === 'pin') return <Pin usuario={paso.usuario} negocio={paso.negocio} onEntrar={onEntrar} onVolver={() => setPaso({ tipo: 'usuarios', negocio: paso.negocio })} />;
 
@@ -53,6 +67,7 @@ export function Entrada({ onEntrar }: { onEntrar: (u: Usuario) => void }) {
             <p className="text-sm text-slate-700">{t.entrada.crearAyuda}</p>
             <Boton variante="secundario" icono="archivo" onClick={() => setPaso({ tipo: 'nuevo', archivo: true })}>{t.entrada.desdeArchivo}</Boton>
             <Boton variante="secundario" icono="celular" onClick={() => setPaso({ tipo: 'unirse' })}>{t.celulares.unirse}</Boton>
+            <Boton variante="secundario" icono="descargar" onClick={() => setPaso({ tipo: 'restaurar' })}>{t.copia.restaurarTitulo}</Boton>
             <CargarEjemplo />
           </>
         ) : (
@@ -63,6 +78,7 @@ export function Entrada({ onEntrar }: { onEntrar: (u: Usuario) => void }) {
             ))}
             <Boton variante="secundario" icono="agregar" onClick={() => setPaso({ tipo: 'nuevo' })}>{t.entrada.otroNegocio}</Boton>
             <Boton variante="secundario" icono="celular" onClick={() => setPaso({ tipo: 'unirse' })}>{t.celulares.unirse}</Boton>
+            <Boton variante="secundario" icono="descargar" onClick={() => setPaso({ tipo: 'restaurar' })}>{t.copia.restaurarTitulo}</Boton>
             <CargarEjemplo />
           </>
         )}
