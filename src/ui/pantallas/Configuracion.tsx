@@ -9,7 +9,7 @@ import { GIROS, UNIDADES, type Giro, type Presentacion, type Producto, type Punt
 import { useSesion } from '../../sesion/Sesion';
 import { t } from '../../textos/es';
 import {
-  Aviso, Boton, Campo, CampoFoto, CampoNumerico, Dialogo, ElementoLista, Etiqueta, ImagenAdjunta, Opciones, Pantalla, Selector, Tarjeta, Titulo,
+  Aviso, Boton, Campo, CampoFoto, CampoNumerico, CrearCodigo, Dialogo, ElementoLista, Etiqueta, ImagenAdjunta, Opciones, Pantalla, Selector, Tarjeta, Titulo,
 } from '../componentes';
 import { cant, mensajeDeError, unidadPlural, unidadSingular } from '../formato';
 import { CargarEjemplo } from './Entrada';
@@ -81,6 +81,8 @@ export function ConfigNegocio() {
       <Boton icono="ok" onClick={() => guardar(() => guardarNegocio(repo, usuario, {
         ...negocio, nombre: nombre.trim(), toleranciaInventarioPct: Number(tolerancia) || 0, inventarioInsuficiente: 'bloquear', variosProductos: varios === 'si', giro: giro || undefined,
       }))}>{t.comun.guardar}</Boton>
+      <Titulo>{t.recuperacion.titulo}</Titulo>
+      <CrearCodigo usuario={usuario} negocio={negocio.nombre} tiene={!!negocio.recuperacion} />
     </Pantalla>
   );
 }

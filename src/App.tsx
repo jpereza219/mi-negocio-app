@@ -5,6 +5,7 @@ import { Cierres, PantallaDeCierre } from './ui/pantallas/Cierres';
 import { Compras, NuevaCompra } from './ui/pantallas/Compras';
 import { ConfigNegocio, ConfigProductos, ConfigPuntos, ConfigTransferencia, ConfigUsuarios, Configuracion } from './ui/pantallas/Configuracion';
 import { ClienteCredito, Credito } from './ui/pantallas/Credito';
+import { Caja } from './ui/pantallas/Caja';
 import { Celulares } from './ui/pantallas/Celulares';
 import { Entrada } from './ui/pantallas/Entrada';
 import { Gastos } from './ui/pantallas/Gastos';
@@ -19,6 +20,7 @@ function Rutas() {
     <Routes>
       <Route path="/venta" element={<Venta />} />
       <Route path="/cierre" element={<Cierre />} />
+      <Route path="/caja" element={<Caja />} />
       {esDueno ? (
         <>
           <Route path="/ventas-del-dia" element={<VentasDelDia />} />

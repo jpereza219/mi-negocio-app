@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { repo, useConsulta } from '../../datos';
+import { repo, restablecerPin, useConsulta } from '../../datos';
 import { cargarEjemplo } from '../../datos/ejemplo';
 import type { Negocio, Usuario } from '../../dominio/tipos';
 import { t } from '../../textos/es';
-import { Aviso, Boton, ElementoLista, Encabezado, Teclado } from '../componentes';
+import { Aviso, Boton, Campo, Dialogo, ElementoLista, Encabezado, Teclado } from '../componentes';
 import { SelectorDeTema } from '../componentes/SelectorDeTema';
 import { mensajeDeError } from '../formato';
 import { Asistente } from './Asistente';
@@ -32,7 +32,7 @@ export function Entrada({ onEntrar }: { onEntrar: (u: Usuario) => void }) {
         setPaso(usuario ? { tipo: 'pin', negocio, usuario } : { tipo: 'usuarios', negocio });
       }} />;
   }
-  if (paso.tipo === 'pin') return <Pin usuario={paso.usuario} onEntrar={onEntrar} onVolver={() => setPaso({ tipo: 'usuarios', negocio: paso.negocio })} />;
+  if (paso.tipo === 'pin') return <Pin usuario={paso.usuario} negocio={paso.negocio} onEntrar={onEntrar} onVolver={() => setPaso({ tipo: 'usuarios', negocio: paso.negocio })} />;
 
   const unico = negocios.length === 1 ? negocios[0] : undefined;
   const negocio = paso.tipo === 'usuarios' ? paso.negocio : unico;
@@ -118,9 +118,10 @@ function Usuarios({ negocio, onElegir, onVolver, onNuevo }: { negocio: Negocio; 
   );
 }
 
-function Pin({ usuario, onEntrar, onVolver }: { usuario: Usuario; onEntrar: (u: Usuario) => void; onVolver: () => void }) {
+function Pin({ usuario, negocio, onEntrar, onVolver }: { usuario: Usuario; negocio: Negocio; onEntrar: (u: Usuario) => void; onVolver: () => void }) {
   const [pin, setPin] = useState('');
   const [error, setError] = useState(false);
+  const [olvido, setOlvido] = useState(false);
   const escribir = (v: string) => {
     setError(false);
     if (v.length < 4) return setPin(v);
@@ -140,7 +141,39 @@ function Pin({ usuario, onEntrar, onVolver }: { usuario: Usuario; onEntrar: (u: 
         </div>
         {error && <Aviso tipo="error">{t.entrada.pinIncorrecto}</Aviso>}
         <Teclado valor={pin} onCambio={escribir} decimales={0} maxEnteros={4} />
+        <Boton variante="plano" onClick={() => setOlvido(true)}>{t.recuperacion.olvide}</Boton>
       </main>
+      {olvido && <OlvidoDePin usuario={usuario} negocio={negocio} onEntrar={onEntrar} onCerrar={() => setOlvido(false)} />}
     </div>
+  );
+}
+
+/** El dueño pone un PIN nuevo con su código de recuperación. Al vendedor se le explica que lo cambia el dueño. */
+function OlvidoDePin({ usuario, negocio, onEntrar, onCerrar }: { usuario: Usuario; negocio: Negocio; onEntrar: (u: Usuario) => void; onCerrar: () => void }) {
+  const [codigo, setCodigo] = useState('');
+  const [pin, setPin] = useState('');
+  const [error, setError] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  const R = t.recuperacion;
+  if (usuario.rol !== 'dueno' || !negocio.recuperacion) {
+    return (
+      <Dialogo titulo={R.olvide} onCerrar={onCerrar}>
+        <Aviso tipo="info">{usuario.rol === 'dueno' ? R.sinCodigoEntrada : R.vendedorOlvido}</Aviso>
+        <Boton variante="secundario" onClick={onCerrar}>{t.comun.cerrar}</Boton>
+      </Dialogo>
+    );
+  }
+  const poner = async () => {
+    setOcupado(true); setError('');
+    try { onEntrar(await restablecerPin(repo, usuario.id, codigo, pin)); } catch (e) { setError(mensajeDeError(e)); setOcupado(false); }
+  };
+  return (
+    <Dialogo titulo={R.olvide} onCerrar={onCerrar}>
+      <Campo etiqueta={R.escribaCodigo} ayuda={R.codigoAyuda} valor={codigo} onCambio={setCodigo} maximo={20} />
+      <Campo etiqueta={R.pinNuevo} tipo="tel" valor={pin} onCambio={(v) => setPin(v.replace(/\D/g, '').slice(0, 4))} maximo={4} />
+      {error && <Aviso tipo="error">{error}</Aviso>}
+      <Boton icono="ok" disabled={ocupado || !codigo.trim() || pin.length !== 4} onClick={() => void poner()}>{R.poner}</Boton>
+      <Boton variante="secundario" onClick={onCerrar}>{t.comun.cancelar}</Boton>
+    </Dialogo>
   );
 }

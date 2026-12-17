@@ -1,3 +1,4 @@
+export * from './CodigoDeRecuperacion';
 export * from './base';
 export * from './Dialogo';
 export * from './Icono';

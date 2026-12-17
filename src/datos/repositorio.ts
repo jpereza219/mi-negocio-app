@@ -1,6 +1,6 @@
 import type {
   Abono, Adjunto, Ajuste, CambioDePrecio, Cierre, Cliente, Compra, Dia, Existencia, Gasto, Id,
-  Negocio, Producto, Punto, Usuario, Venta,
+  MovimientoCaja, Negocio, PagoProveedor, Producto, Punto, Usuario, Venta,
 } from '../dominio/tipos';
 
 /** Las tablas del modelo y el tipo de registro de cada una. */
@@ -18,12 +18,14 @@ export interface Tablas {
   abonos: Abono;
   cierres: Cierre;
   ajustes: Ajuste;
+  movimientosCaja: MovimientoCaja;
+  pagosProveedores: PagoProveedor;
   adjuntos: Adjunto;
 }
 export type Tabla = keyof Tablas;
 
 /** Tablas cuyos registros llevan día y punto, y se pueden filtrar por ellos. */
-export type TablaConDia = 'compras' | 'gastos' | 'ventas' | 'abonos' | 'cierres' | 'ajustes';
+export type TablaConDia = 'compras' | 'gastos' | 'ventas' | 'abonos' | 'cierres' | 'ajustes' | 'movimientosCaja' | 'pagosProveedores';
 
 export interface Filtro {
   negocioId: Id;

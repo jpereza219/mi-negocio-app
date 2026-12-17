@@ -6,7 +6,7 @@ import { formatearMonto, leerMonto, montoATexto } from '../../dominio/dinero';
 import { BASE_DE_GIRO, GIROS, type DatosIniciales, type Giro } from '../../dominio/inicio';
 import { UNIDADES, type Presentacion, type Unidad, type Usuario } from '../../dominio/tipos';
 import { t } from '../../textos/es';
-import { Aviso, Boton, Campo, CampoNumerico, ElementoLista, Encabezado, Fila, Icono, Opciones, Selector, Tarjeta } from '../componentes';
+import { Aviso, Boton, Campo, CampoNumerico, ElementoLista, Encabezado, Fila, Icono, MostrarCodigo, Opciones, Selector, Tarjeta } from '../componentes';
 import { descargarArchivo } from '../exportar';
 import { aplicarGiro, ICONO_GIRO } from '../giro';
 import { cant, mensajeDeError, unidadSingular } from '../formato';
@@ -107,13 +107,15 @@ export function Asistente({ onListo, onSalir, desdeArchivo }: { onListo: (u: Usu
     setAviso(A.archivoLeido);
   };
 
+  // Al terminar se muestra una vez el código de recuperación del dueño.
+  const [creado, setCreado] = useState<{ dueno: Usuario; codigo: string; negocio: { nombre: string } }>();
   const crear = async () => {
     setOcupado(true); setError('');
     for (const p of PASOS) {
       const falta = faltaEn(p, f);
       if (falta) { setOcupado(false); ir(p); return setError(falta); }
     }
-    try { onListo((await crearNegocioCompleto(repo, { ...aDatos(f), giro }, A.notaInventario)).dueno); } catch (e) { setError(mensajeDeError(e)); setOcupado(false); }
+    try { setCreado(await crearNegocioCompleto(repo, { ...aDatos(f), giro }, A.notaInventario)); } catch (e) { setError(mensajeDeError(e)); setOcupado(false); }
   };
 
   const punto = (k: number, cambio: Partial<Form['puntos'][number]>) => setF({ ...f, puntos: f.puntos.map((p, j) => (j === k ? { ...p, ...cambio } : p)) });
@@ -128,6 +130,7 @@ export function Asistente({ onListo, onSalir, desdeArchivo }: { onListo: (u: Usu
   );
   const datos = aDatos(f);
 
+  if (creado) return <MostrarCodigo codigo={creado.codigo} negocio={creado.negocio.nombre} onListo={() => onListo(creado.dueno)} />;
   return (
     <div className="min-h-dvh max-w-md mx-auto flex flex-col">
       <Encabezado titulo={paso === 'archivo' ? A.archivoTitulo : t.entrada.nuevoTitulo} volver={atras} />

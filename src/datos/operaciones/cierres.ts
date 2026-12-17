@@ -8,10 +8,11 @@ import { cierreDe, exigirDueno, exigirPunto, existenciaDe, sello } from './comun
 /** Lo que el cierre muestra antes de contar el dinero. */
 export async function prepararCierre(repo: Repositorio, negocioId: Id, puntoId: Id, dia: Dia, fondoInicial: Centavos): Promise<ResumenCaja> {
   const filtro = { negocioId, puntoId, desde: dia, hasta: dia };
-  const [ventas, abonos, gastos, ajustes] = await Promise.all([
+  const [ventas, abonos, gastos, ajustes, movimientos, pagos] = await Promise.all([
     repo.listar('ventas', filtro), repo.listar('abonos', filtro), repo.listar('gastos', filtro), repo.listar('ajustes', filtro),
+    repo.listar('movimientosCaja', filtro), repo.listar('pagosProveedores', filtro),
   ]);
-  return resumenCaja(fondoInicial, ventas, abonos, gastos, ajustes);
+  return resumenCaja(fondoInicial, ventas, abonos, gastos, ajustes, movimientos, pagos);
 }
 
 export interface DatosDeCierre {

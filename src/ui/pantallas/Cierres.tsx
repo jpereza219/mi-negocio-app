@@ -103,6 +103,9 @@ export function DetalleDeCierre({ cierre }: { cierre: Cierre }) {
         <Fila etiqueta={t.formasPago.efectivo} valor={formatearMonto(cierre.porFormaPago.efectivo)} />
         <Fila etiqueta={t.cierre.abonosEfectivo} valor={formatearMonto(cierre.abonosEfectivo)} />
         <Fila etiqueta={t.cierre.gastosCaja} valor={formatearMonto(-cierre.gastosCaja)} />
+        {!!cierre.retiros && <Fila etiqueta={t.cierre.retiros} valor={formatearMonto(-cierre.retiros)} />}
+        {!!cierre.ingresos && <Fila etiqueta={t.cierre.ingresos} valor={formatearMonto(cierre.ingresos)} />}
+        {!!cierre.pagosProveedores && <Fila etiqueta={t.cierre.pagosProveedores} valor={formatearMonto(-cierre.pagosProveedores)} />}
         <Fila fuerte etiqueta={t.cierre.esperado} valor={formatearMonto(cierre.esperado)} />
         <Fila fuerte etiqueta={t.cierre.contado} valor={formatearMonto(cierre.contado)} />
       </Tarjeta>

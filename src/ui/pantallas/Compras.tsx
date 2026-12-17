@@ -39,7 +39,7 @@ export function Compras() {
                 <span className="tabular-nums shrink-0">{formatearMonto(c.costoTotal)}</span>
               </div>
               <p className="text-sm text-slate-700">
-                {formatearDia(c.dia)} · {datos.puntos.find((x) => x.id === c.puntoId)?.nombre}{c.proveedor ? ` · ${c.proveedor}` : ''}
+                {formatearDia(c.dia)} · {datos.puntos.find((x) => x.id === c.puntoId)?.nombre}{c.proveedor ? ` · ${c.proveedor}` : ''}{c.aCredito ? ` · ${t.compras.aCreditoCorto}` : ''}
               </p>
               {c.unidadEscrita !== p.unidad && <p className="text-sm text-slate-700">{t.compras.equivale(cant(c.cantidad, p.unidad))}</p>}
               <Fila etiqueta={t.compras.costoNuevo(unidadSingular(p.unidad))} valor={formatearMonto(costoEnCentavos(c.costoDespues))} />
@@ -74,6 +74,7 @@ export function NuevaCompra() {
   const [cantidad, setCantidad] = useState('');
   const [costo, setCosto] = useState('');
   const [proveedor, setProveedor] = useState('');
+  const [pago, setPago] = useState<'pagada' | 'credito'>('pagada');
   const [nota, setNota] = useState('');
   const [recibo, setRecibo] = useState<Blob>();
   const [confirmar, setConfirmar] = useState(false);
@@ -109,6 +110,7 @@ export function NuevaCompra() {
     if (!puntoId) return setError(t.errores.puntoObligatorio);
     if (base <= 0) return setError(t.errores.cantidadInvalida);
     if (costoTotal <= 0) return setError(t.errores.montoInvalido);
+    if (pago === 'credito' && !proveedor.trim()) return setError(t.errores.proveedorObligatorio);
     setConfirmar(true);
   };
   const guardar = async () => {
@@ -116,7 +118,7 @@ export function NuevaCompra() {
     try {
       await registrarCompra(repo, usuario, {
         puntoId, productoId: producto.id, cantidad: base, cantidadEscrita: escrita, unidadEscrita: unidadCompra,
-        costoTotal, dia, proveedor, nota, recibo,
+        costoTotal, dia, proveedor, nota, recibo, aCredito: pago === 'credito',
       });
       navegar('/compras', { replace: true });
     } catch (e) { setError(mensajeDeError(e)); setOcupado(false); }
@@ -154,7 +156,10 @@ export function NuevaCompra() {
       <CampoNumerico etiqueta={t.comun.cantidad} decimales={3} valor={cantidad} onCambio={setCantidad} mostrar={(v) => cant(leerCantidad(v) ?? 0, unidadCompra)}
         ayuda={presentacion && base > 0 ? t.compras.equivale(cant(base, producto.unidad)) : undefined} />
       <CampoNumerico etiqueta={t.compras.costoTotal} decimales={2} valor={costo} onCambio={setCosto} mostrar={(v) => formatearMonto(leerMonto(v) ?? 0)} />
-      <Campo etiqueta={t.compras.proveedor} opcional valor={proveedor} onCambio={setProveedor} maximo={60} sugerencias={proveedores} />
+      <Opciones etiqueta={t.compras.comoSePago} valor={pago} onCambio={setPago}
+        opciones={[{ valor: 'pagada', texto: t.compras.pagada, icono: 'efectivo' }, { valor: 'credito', texto: t.compras.aCredito, icono: 'credito' }]} />
+      <Campo etiqueta={t.compras.proveedor} opcional={pago === 'pagada'} valor={proveedor} onCambio={setProveedor} maximo={60} sugerencias={proveedores}
+        ayuda={pago === 'credito' ? t.compras.aCreditoAyuda : undefined} />
       {puntos.length > 1 && <Selector etiqueta={t.compras.puntoRecibe} valor={puntoId} onCambio={setPuntoId} opciones={puntos.map((p) => ({ valor: p.id, texto: p.nombre }))} />}
       <Campo etiqueta={t.comun.fecha} tipo="date" valor={dia} onCambio={(d) => d && setDia(d)} />
       <Campo etiqueta={t.compras.nota} opcional valor={nota} onCambio={setNota} maximo={120} />
@@ -170,6 +175,8 @@ export function NuevaCompra() {
           <Fila etiqueta={t.comun.cantidad} valor={cant(escrita, unidadCompra)} />
           {presentacion && <Fila etiqueta="" valor={t.compras.equivale(cant(base, producto.unidad))} />}
           <Fila fuerte etiqueta={t.compras.costoTotal} valor={formatearMonto(costoTotal)} />
+          <Fila etiqueta={t.compras.comoSePago} valor={pago === 'credito' ? t.compras.aCreditoCorto : t.compras.pagada} />
+          {proveedor.trim() && <Fila etiqueta={t.compras.proveedor} valor={proveedor.trim()} />}
           <Fila etiqueta={t.compras.costoNuevo(unidadSingular(producto.unidad))} valor={formatearMonto(costoEnCentavos(costoNuevo))} />
           <Fila etiqueta={t.compras.inventarioDespues} valor={cant((existencia?.cantidad ?? 0) + base, producto.unidad)} />
         </Confirmacion>

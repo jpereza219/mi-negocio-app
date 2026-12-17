@@ -4,7 +4,7 @@ import { recalcularExistencias } from '../../dominio/existencias';
 import { TABLAS_EDITABLES, TABLAS_ENVIADAS, type AlmacenDeSinc, type AvisoDeCambio, type EstadoSinc, type Pendiente, type Registros, type TablaEnviada } from '../../sinc/tipos';
 import type { BaseDeDatos } from './bd';
 
-const TABLAS_CON_DIA = new Set<string>(['compras', 'gastos', 'ventas', 'abonos', 'cierres', 'ajustes']);
+const TABLAS_CON_DIA = new Set<string>(['compras', 'gastos', 'ventas', 'abonos', 'cierres', 'ajustes', 'movimientosCaja', 'pagosProveedores']);
 const MOVIMIENTOS: Tabla[] = ['compras', 'ventas', 'ajustes'];
 const clave = (tabla: string, id: string) => `${tabla}|${id}`;
 

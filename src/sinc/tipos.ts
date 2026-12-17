@@ -4,7 +4,7 @@ import type { Id } from '../dominio/tipos';
 /** El inventario no viaja: cada celular lo calcula con los movimientos. */
 export type TablaEnviada = Exclude<Tabla, 'existencias'>;
 export const TABLAS_ENVIADAS: TablaEnviada[] = [
-  'negocios', 'usuarios', 'puntos', 'productos', 'cambiosDePrecio', 'clientes', 'compras', 'gastos', 'ventas', 'abonos', 'cierres', 'ajustes', 'adjuntos',
+  'negocios', 'usuarios', 'puntos', 'productos', 'cambiosDePrecio', 'clientes', 'compras', 'gastos', 'ventas', 'abonos', 'cierres', 'ajustes', 'movimientosCaja', 'pagosProveedores', 'adjuntos',
 ];
 
 /**

@@ -35,6 +35,8 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build:app
+        env:
+          VITE_VERSION: 0.1.${{ github.run_number }}
       - name: Construir el APK
         working-directory: android
         env:

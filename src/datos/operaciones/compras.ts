@@ -14,6 +14,8 @@ export interface DatosDeCompra {
   costoTotal: Centavos;
   dia?: Dia;
   proveedor?: string;
+  /** Comprada a crédito: necesita el nombre del proveedor. */
+  aCredito?: boolean;
   nota?: string;
   recibo?: Blob;
   ahora?: Date;
@@ -25,6 +27,7 @@ export async function registrarCompra(repo: Repositorio, usuario: Usuario, d: Da
   if (!d.puntoId) throw new ErrorDeNegocio('puntoObligatorio');
   if (!(d.cantidad > 0)) throw new ErrorDeNegocio('cantidadInvalida');
   if (!(d.costoTotal > 0)) throw new ErrorDeNegocio('montoInvalido');
+  if (d.aCredito && !d.proveedor?.trim()) throw new ErrorDeNegocio('proveedorObligatorio');
   const producto = await repo.obtener('productos', d.productoId);
   if (!producto) throw new ErrorDeNegocio('noEncontrado');
 
@@ -40,6 +43,7 @@ export async function registrarCompra(repo: Repositorio, usuario: Usuario, d: Da
     unidadEscrita: d.unidadEscrita ?? producto.unidad,
     costoTotal: d.costoTotal,
     proveedor: d.proveedor?.trim() || undefined,
+    aCredito: d.aCredito || undefined,
     nota: d.nota?.trim() || undefined,
     reciboAdjuntoId: await guardarAdjunto(repo, base.negocioId, d.recibo),
     inventarioAntes: existencia.cantidad,

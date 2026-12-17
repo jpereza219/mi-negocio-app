@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { cerrarDia, cierreDe, prepararCierre, repo, useConsulta } from '../../datos';
 import { diferenciaDeCaja, estadoDeDiferencia } from '../../dominio/caja';
 import { leerCantidad } from '../../dominio/cantidades';
@@ -17,6 +18,7 @@ import { DetalleDeCierre, textoDiferenciaCaja, textoDiferenciaInventario } from 
 export function Cierre() {
   const { negocio, usuario, punto, esDueno } = useSesion();
   const dia = hoy();
+  const navegar = useNavigate();
   const [fondo, setFondo] = useState<string>();
   const [contado, setContado] = useState('');
   const [medidos, setMedidos] = useState<Record<string, string>>({});
@@ -83,7 +85,11 @@ export function Cierre() {
         <Fila etiqueta={t.cierre.abonosEfectivo} valor={formatearMonto(caja.abonosEfectivo)} />
         <Fila etiqueta={t.cierre.abonosOtros} valor={formatearMonto(caja.abonosOtros)} />
         <Fila etiqueta={t.cierre.gastosCaja} valor={formatearMonto(caja.gastosCaja)} />
+        {caja.retiros > 0 && <Fila etiqueta={t.cierre.retiros} valor={formatearMonto(caja.retiros)} />}
+        {caja.ingresos > 0 && <Fila etiqueta={t.cierre.ingresos} valor={formatearMonto(caja.ingresos)} />}
+        {caja.pagosProveedores > 0 && <Fila etiqueta={t.cierre.pagosProveedores} valor={formatearMonto(caja.pagosProveedores)} />}
       </Tarjeta>
+      <Boton variante="secundario" icono="efectivo" onClick={() => navegar('/caja')}>{t.cierre.registrarRetiro}</Boton>
 
       <CampoNumerico etiqueta={t.cierre.fondoInicial} ayuda={t.cierre.fondoAyuda} decimales={2}
         valor={fondo ?? montoATexto(punto.fondoInicial)} onCambio={setFondo} mostrar={(v) => formatearMonto(leerMonto(v) ?? 0)} />

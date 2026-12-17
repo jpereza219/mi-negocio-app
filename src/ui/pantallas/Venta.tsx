@@ -14,6 +14,8 @@ import {
 } from '../componentes';
 import { SelectorDePunto } from '../componentes/SelectorDePunto';
 import { cant, mensajeDeError, unidadPlural, unidadSingular } from '../formato';
+import { textoDeRecibo } from '../recibo';
+import { enviarPorWhatsApp } from '../whatsapp';
 import { iconoDe } from '../iconoProducto';
 
 const ICONOS_PAGO: Record<FormaPago, NombreIcono> = {
@@ -69,6 +71,7 @@ export function Venta() {
   const [aConfirmar, setAConfirmar] = useState<Linea[]>([]);
   const [error, setError] = useState('');
   const [exito, setExito] = useState('');
+  const [recibo, setRecibo] = useState<{ telefono?: string; texto: string }>();
   const [ocupado, setOcupado] = useState(false);
 
   if (datos === undefined) return <Pantalla titulo={t.venta.titulo}>{null}</Pantalla>;
@@ -165,6 +168,13 @@ export function Venta() {
         referencia: CON_REFERENCIA.includes(formaPago) ? referencia : undefined,
         captura: CON_REFERENCIA.includes(formaPago) ? captura : undefined,
         clienteId: cliente?.id, clienteNuevo: cliente && !cliente.id ? { nombre: cliente.nombre, telefono: cliente.telefono } : undefined,
+      });
+      setRecibo({
+        telefono: cliente?.telefono,
+        texto: textoDeRecibo({
+          negocio: negocio.nombre, ahora: new Date(), formaPago, cliente: cliente?.nombre,
+          lineas: aConfirmar.map((l) => ({ producto: l.producto.nombre, cantidad: cant(l.escrito, l.unidad), total: l.total })),
+        }),
       });
       setExito(t.venta.registrada(formatearMonto(totalAConfirmar)));
       reiniciarEntrada(); setLineas([]); setFormaPago('efectivo'); setReferencia(''); setCaptura(undefined); setCliente(undefined);
@@ -283,7 +293,8 @@ export function Venta() {
         </>
       )}
 
-      <AvisoFlotante texto={exito} onCerrar={() => setExito('')} />
+      <AvisoFlotante texto={exito} onCerrar={() => setExito('')}
+        accion={recibo ? { texto: t.recibo.enviar, icono: 'compartir', onClick: () => void enviarPorWhatsApp(recibo.telefono, recibo.texto) } : undefined} />
       {/* El botón principal queda fijo sobre la barra inferior: siempre a la vista. */}
       {/* Barra fija sobre el menú de abajo: forma de pago, cliente y registrar, siempre a la vista. */}
       <div className="sticky z-10 -mx-3 px-3 pt-1.5 pb-2 flex gap-2 fijo-sobre-barra">

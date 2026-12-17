@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { ajustarVentaCerrada, anularVenta, cierreDe, repo, useConsulta } from '../../datos';
 import { leerCantidad } from '../../dominio/cantidades';
 import { formatearMonto, leerMonto } from '../../dominio/dinero';
@@ -19,6 +20,7 @@ import { cant, mensajeDeError } from '../formato';
  */
 export function VentasDelDia() {
   const { negocio, usuario, punto, esDueno } = useSesion();
+  const navegar = useNavigate();
   const [dia, setDia] = useState(hoy());
   const [anular, setAnular] = useState<Venta>();
   const [corregir, setCorregir] = useState<Venta>();
@@ -46,6 +48,7 @@ export function VentasDelDia() {
 
   return (
     <Pantalla titulo={titulo} volver={esDueno}>
+      {!esDueno && <Boton variante="secundario" icono="efectivo" onClick={() => navegar('/caja')}>{t.caja.titulo}</Boton>}
       {esDueno && (
         <>
           <SelectorDePunto />

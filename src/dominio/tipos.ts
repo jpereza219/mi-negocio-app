@@ -45,6 +45,8 @@ export interface Negocio {
   /** Venta con varios productos (tiendas, repuestos, perfumes). */
   variosProductos?: boolean;
   transferencia?: DatosTransferencia;
+  /** Huella del código de recuperación del dueño (nunca el código). Sirve para poner un PIN nuevo si lo olvida. */
+  recuperacion?: string;
   esEjemplo?: boolean;
   creadoEn: string;
 }
@@ -140,6 +142,8 @@ export interface Compra extends Movimiento {
   unidadEscrita: Unidad;
   costoTotal: Centavos;
   proveedor?: string;
+  /** Comprada a crédito: el negocio le debe el costo total al proveedor hasta que lo pague. */
+  aCredito?: boolean;
   nota?: string;
   reciboAdjuntoId?: Id;
   inventarioAntes: Milesimas;
@@ -151,6 +155,27 @@ export interface Compra extends Movimiento {
 
 export interface Gasto extends Movimiento {
   concepto: string;
+  monto: Centavos;
+  /** Si se pagó con dinero de la caja del punto. */
+  deCaja: boolean;
+}
+
+/**
+ * Dinero que sale o entra de la caja sin ser venta ni gasto:
+ * retiro del dueño, depósito al banco o entrada de dinero (por ejemplo, cambio para dar vuelto).
+ */
+export type TipoMovimientoCaja = 'retiro' | 'deposito' | 'ingreso';
+export const TIPOS_MOVIMIENTO_CAJA: TipoMovimientoCaja[] = ['retiro', 'deposito', 'ingreso'];
+
+export interface MovimientoCaja extends Movimiento {
+  tipo: TipoMovimientoCaja;
+  monto: Centavos;
+  nota?: string;
+}
+
+/** Pago a un proveedor por compras a crédito. El proveedor se identifica por su nombre. */
+export interface PagoProveedor extends Movimiento {
+  proveedor: string;
   monto: Centavos;
   /** Si se pagó con dinero de la caja del punto. */
   deCaja: boolean;
@@ -212,6 +237,12 @@ export interface Cierre extends Movimiento {
   abonosEfectivo: Centavos;
   abonosOtros: Centavos;
   gastosCaja: Centavos;
+  /** Retiros del dueño y depósitos al banco. Los cierres anteriores a la versión 0.1.10 no lo tienen. */
+  retiros?: Centavos;
+  /** Entradas de dinero a la caja. */
+  ingresos?: Centavos;
+  /** Pagos a proveedores hechos con dinero de la caja. */
+  pagosProveedores?: Centavos;
   esperado: Centavos;
   contado: Centavos;
   diferencia: Centavos;

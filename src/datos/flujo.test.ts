@@ -6,12 +6,13 @@ import { ErrorDeNegocio } from './errores';
 import type { Repositorio } from './repositorio';
 import {
   aceptarDiferenciaDeInventario, ajustarVentaCerrada, anularVenta, cerrarDia, crearNegocio, guardarProducto,
-  guardarUsuario, marcarRevisado, nuevoId, registrarAbono, registrarCompra, registrarGasto, registrarVenta, registrarVentas,
+  guardarUsuario, marcarRevisado, nuevoId, registrarAbono, registrarCompra, registrarGasto, registrarMovimientoCaja, registrarPagoProveedor,
+  registrarVenta, registrarVentas, restablecerPin, nuevoCodigoDelNegocio,
 } from './operaciones';
 import { cantidadPorMonto, totalPorCantidad } from '../dominio/precio';
 import { resumenPeriodo } from '../dominio/ganancia';
 import { inventarioEsperado } from '../dominio/inventario';
-import { clientesConSaldo } from '../dominio/credito';
+import { clientesConSaldo, deudasConProveedores } from '../dominio/credito';
 import { idExistencia, type FormaPago, type Negocio, type Producto, type Punto, type Usuario } from '../dominio/tipos';
 
 let repo: Repositorio;
@@ -214,5 +215,69 @@ describe('reglas', () => {
     expect(await repo.listar('ventas', { negocioId: negocio.id, desde: '2026-12-09', hasta: DIA })).toHaveLength(2);
     expect(await repo.listar('ventas', { negocioId: negocio.id, puntoId: 'otro' })).toHaveLength(0);
     expect(await repo.listar('ventas', { negocioId: 'otro' })).toHaveLength(0);
+  });
+});
+
+describe('caja y proveedores', () => {
+  it('retiros, depósitos y entradas cambian el dinero esperado del cierre', async () => {
+    await surtir();
+    await vender(10); // L 300 en efectivo
+    await registrarMovimientoCaja(repo, vendedor, { puntoId: punto.id, tipo: 'retiro', monto: 10000, ahora });
+    await registrarMovimientoCaja(repo, dueno, { puntoId: punto.id, tipo: 'deposito', monto: 5000, ahora });
+    await registrarMovimientoCaja(repo, dueno, { puntoId: punto.id, tipo: 'ingreso', monto: 2000, nota: 'cambio', ahora });
+    const cierre = await cerrarDia(repo, vendedor, { puntoId: punto.id, fondoInicial: 50000, contado: 67000, ahora });
+    expect(cierre.retiros).toBe(15000);
+    expect(cierre.ingresos).toBe(2000);
+    expect(cierre.esperado).toBe(50000 + 30000 + 2000 - 15000);
+    expect(cierre.diferencia).toBe(0);
+    await falla(registrarMovimientoCaja(repo, dueno, { puntoId: punto.id, tipo: 'retiro', monto: 100, ahora }), 'diaCerrado');
+  });
+
+  it('el vendedor no registra movimientos de otro punto ni montos en cero', async () => {
+    const otro = { ...punto, id: nuevoId(), nombre: 'Otro' };
+    await falla(registrarMovimientoCaja(repo, vendedor, { puntoId: otro.id, tipo: 'retiro', monto: 100, ahora }), 'otroPunto');
+    await falla(registrarMovimientoCaja(repo, vendedor, { puntoId: punto.id, tipo: 'retiro', monto: 0, ahora }), 'montoInvalido');
+  });
+
+  it('compras a crédito: deuda por proveedor, pagos parciales y pago de caja en el cierre', async () => {
+    await registrarCompra(repo, dueno, { puntoId: punto.id, productoId: gasolina.id, cantidad: 100000, costoTotal: 250000, proveedor: 'Distribuidora Sur', aCredito: true, ahora });
+    await registrarCompra(repo, dueno, { puntoId: punto.id, productoId: gasolina.id, cantidad: 10000, costoTotal: 30000, proveedor: 'distribuidora sur ', aCredito: true, ahora });
+    await registrarCompra(repo, dueno, { puntoId: punto.id, productoId: gasolina.id, cantidad: 10000, costoTotal: 30000, proveedor: 'Otro', ahora });
+    await falla(registrarCompra(repo, dueno, { puntoId: punto.id, productoId: gasolina.id, cantidad: 1000, costoTotal: 3000, aCredito: true, ahora }), 'proveedorObligatorio');
+
+    const deudas = async () => deudasConProveedores(await repo.listar('compras', { negocioId: negocio.id }), await repo.listar('pagosProveedores', { negocioId: negocio.id }));
+    expect((await deudas()).map((d) => [d.proveedor, d.saldo])).toEqual([['Distribuidora Sur', 280000]]);
+
+    await registrarPagoProveedor(repo, dueno, { puntoId: punto.id, proveedor: 'DISTRIBUIDORA SUR', monto: 80000, deCaja: false, ahora });
+    await registrarPagoProveedor(repo, dueno, { puntoId: punto.id, proveedor: 'Distribuidora Sur', monto: 20000, deCaja: true, ahora });
+    expect((await deudas())[0].saldo).toBe(180000);
+    await falla(registrarPagoProveedor(repo, dueno, { puntoId: punto.id, proveedor: 'Distribuidora Sur', monto: 180001, deCaja: false, ahora }), 'pagoMayorQueDeuda');
+    await falla(registrarPagoProveedor(repo, dueno, { puntoId: punto.id, proveedor: 'Nadie', monto: 100, deCaja: false, ahora }), 'pagoMayorQueDeuda');
+    await falla(registrarPagoProveedor(repo, vendedor, { puntoId: punto.id, proveedor: 'Distribuidora Sur', monto: 100, deCaja: false, ahora }), 'soloDueno');
+
+    const cierre = await cerrarDia(repo, dueno, { puntoId: punto.id, fondoInicial: 50000, contado: 30000, ahora });
+    expect(cierre.pagosProveedores).toBe(20000);
+    expect(cierre.esperado).toBe(30000);
+  });
+});
+
+describe('código de recuperación del dueño', () => {
+  it('el negocio nace con código; con él, el dueño pone un PIN nuevo', async () => {
+    const r = await crearNegocio(repo, { negocio: 'Otro', punto: 'Casa', dueno: 'Rosa', pin: '1234' }, ahora);
+    expect(r.codigo).toMatch(/^[2-9A-Z]{4}-[2-9A-Z]{4}-[2-9A-Z]{4}$/);
+    expect(r.negocio.recuperacion).toBeTruthy();
+    expect(r.negocio.recuperacion).not.toContain(r.codigo);
+    await falla(restablecerPin(repo, r.dueno.id, 'AAAA-BBBB-CCCC', '5678'), 'codigoIncorrecto');
+    const nuevo = await restablecerPin(repo, r.dueno.id, r.codigo.toLowerCase().replace(/-/g, ' '), '5678');
+    expect(nuevo.pin).toBe('5678');
+    await falla(restablecerPin(repo, r.dueno.id, r.codigo, '12'), 'pinInvalido');
+  });
+  it('un código nuevo reemplaza al anterior; el vendedor no puede usarlo', async () => {
+    const viejo = (await crearNegocio(repo, { negocio: 'Otro', punto: 'Casa', dueno: 'Rosa', pin: '1234' }, ahora));
+    const codigo = await nuevoCodigoDelNegocio(repo, viejo.dueno);
+    await falla(restablecerPin(repo, viejo.dueno.id, viejo.codigo, '5678'), 'codigoIncorrecto');
+    expect((await restablecerPin(repo, viejo.dueno.id, codigo, '5678')).pin).toBe('5678');
+    await falla(nuevoCodigoDelNegocio(repo, vendedor), 'soloDueno');
+    await falla(restablecerPin(repo, vendedor.id, codigo, '5678'), 'soloDueno');
   });
 });

@@ -4,6 +4,7 @@ import type { DatosIniciales } from '../../dominio/inicio';
 import type { Centavos, Negocio, Producto, Punto, Usuario } from '../../dominio/tipos';
 import { LIMITES } from '../../config';
 import { exigirDueno, nuevoId } from './comunes';
+import { huellaDeCodigo, nuevoCodigoDeRecuperacion } from '../recuperacion';
 
 async function revisarLimiteDeNegocios(repo: Repositorio) {
   if (LIMITES.negocios === undefined) return;
@@ -16,7 +17,7 @@ const pinValido = (pin: string) => /^\d{4}$/.test(pin);
 /** Primer uso: crea el negocio, su primer punto de venta y el dueño. */
 export async function crearNegocio(
   repo: Repositorio, d: { negocio: string; punto: string; dueno: string; pin: string }, ahora = new Date(),
-): Promise<{ negocio: Negocio; dueno: Usuario; punto: Punto }> {
+): Promise<{ negocio: Negocio; dueno: Usuario; punto: Punto; codigo: string }> {
   if (!d.negocio.trim() || !d.punto.trim() || !d.dueno.trim()) throw new ErrorDeNegocio('nombreObligatorio');
   if (!pinValido(d.pin)) throw new ErrorDeNegocio('pinInvalido');
   await revisarLimiteDeNegocios(repo);
@@ -26,8 +27,10 @@ export async function crearNegocio(
   };
   const punto: Punto = { id: nuevoId(), negocioId: negocio.id, nombre: d.punto.trim(), tipo: 'fijo', fondoInicial: 0, activo: true, creadoEn };
   const dueno: Usuario = { id: nuevoId(), negocioId: negocio.id, nombre: d.dueno.trim(), rol: 'dueno', pin: d.pin, activo: true, creadoEn };
+  const codigo = nuevoCodigoDeRecuperacion();
+  negocio.recuperacion = await huellaDeCodigo(codigo, negocio.id);
   await repo.guardar({ negocios: [negocio], puntos: [punto], usuarios: [dueno] });
-  return { negocio, dueno, punto };
+  return { negocio, dueno, punto, codigo };
 }
 
 /**
@@ -37,7 +40,7 @@ export async function crearNegocio(
  */
 export async function crearNegocioCompleto(
   repo: Repositorio, d: DatosIniciales, notaInventario: string, ahora = new Date(),
-): Promise<{ negocio: Negocio; dueno: Usuario; puntos: Punto[]; productos: Producto[] }> {
+): Promise<{ negocio: Negocio; dueno: Usuario; puntos: Punto[]; productos: Producto[]; codigo: string }> {
   if (!d.negocio.trim() || !d.dueno.trim()) throw new ErrorDeNegocio('nombreObligatorio');
   if (!pinValido(d.pin)) throw new ErrorDeNegocio('pinInvalido');
   if (d.puntos.length === 0) throw new ErrorDeNegocio('puntoObligatorio');
@@ -55,6 +58,8 @@ export async function crearNegocioCompleto(
     id: nuevoId(), nombre: d.negocio.trim(), moneda: 'HNL', toleranciaInventarioPct: 1, inventarioInsuficiente: 'bloquear',
     variosProductos: d.variosProductos || undefined, giro: d.giro, creadoEn,
   };
+  const codigo = nuevoCodigoDeRecuperacion();
+  negocio.recuperacion = await huellaDeCodigo(codigo, negocio.id);
   const comun = { negocioId: negocio.id, activo: true, creadoEn };
   const puntos: Punto[] = d.puntos.map((p) => ({ ...comun, id: nuevoId(), nombre: p.nombre.trim(), tipo: p.tipo, fondoInicial: 0 }));
   const dueno: Usuario = { ...comun, id: nuevoId(), nombre: d.dueno.trim(), rol: 'dueno', pin: d.pin };
@@ -72,7 +77,7 @@ export async function crearNegocioCompleto(
       await registrarCompra(repo, dueno, { puntoId: puntos[0].id, productoId: productos[i].id, cantidad: p.inventario, costoTotal: p.costoInventario, nota: notaInventario, ahora });
     }
   }
-  return { negocio, dueno, puntos, productos };
+  return { negocio, dueno, puntos, productos, codigo };
 }
 
 export async function guardarNegocio(repo: Repositorio, usuario: Usuario, negocio: Negocio) {
@@ -113,4 +118,26 @@ export async function guardarProducto(repo: Repositorio, usuario: Usuario, produ
       anterior: anterior ?? 0, nuevo: producto.precio, usuarioId: usuario.id, creadoEn: ahora.toISOString(),
     }],
   });
+}
+
+/** Crea un código de recuperación nuevo (el anterior deja de servir). Solo dueño. Devuelve el código para mostrarlo una vez. */
+export async function nuevoCodigoDelNegocio(repo: Repositorio, usuario: Usuario): Promise<string> {
+  exigirDueno(usuario);
+  const negocio = await repo.obtener('negocios', usuario.negocioId);
+  if (!negocio) throw new ErrorDeNegocio('noEncontrado');
+  const codigo = nuevoCodigoDeRecuperacion();
+  await repo.guardar({ negocios: [{ ...negocio, recuperacion: await huellaDeCodigo(codigo, negocio.id) }] });
+  return codigo;
+}
+
+/** El dueño olvidó su PIN: con el código de recuperación pone uno nuevo. No hace falta haber entrado. */
+export async function restablecerPin(repo: Repositorio, usuarioId: string, codigo: string, pinNuevo: string): Promise<Usuario> {
+  const usuario = await repo.obtener('usuarios', usuarioId);
+  if (!usuario || usuario.rol !== 'dueno') throw new ErrorDeNegocio('soloDueno');
+  const negocio = await repo.obtener('negocios', usuario.negocioId);
+  if (!negocio?.recuperacion || (await huellaDeCodigo(codigo, negocio.id)) !== negocio.recuperacion) throw new ErrorDeNegocio('codigoIncorrecto');
+  if (!pinValido(pinNuevo)) throw new ErrorDeNegocio('pinInvalido');
+  const nuevo = { ...usuario, pin: pinNuevo };
+  await repo.guardar({ usuarios: [nuevo] });
+  return nuevo;
 }

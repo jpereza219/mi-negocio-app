@@ -141,20 +141,30 @@ export function ValoresRapidos({ etiqueta, valores, onElegir }: { etiqueta: stri
 }
 
 /** Aviso breve de que algo se guardó. Queda sobre la barra inferior y se quita solo. */
-export function AvisoFlotante({ texto, onCerrar }: { texto: string; onCerrar: () => void }) {
+/** Aviso verde que se cierra solo. Con `accion`, muestra un botón (por ejemplo, enviar el recibo) y dura más. */
+export function AvisoFlotante({ texto, onCerrar, accion }: {
+  texto: string; onCerrar: () => void; accion?: { texto: string; icono?: NombreIcono; onClick: () => void };
+}) {
   const cerrar = useRef(onCerrar);
   cerrar.current = onCerrar;
   useEffect(() => {
     if (!texto) return;
     vibrar([15, 60, 25]);
-    const reloj = setTimeout(() => cerrar.current(), 4000);
+    const reloj = setTimeout(() => cerrar.current(), accion ? 9000 : 4000);
     return () => clearTimeout(reloj);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [texto]);
   if (!texto) return null;
   return (
     <div role="status" className="sube fixed inset-x-0 seguro-aviso z-30 px-3 pointer-events-none">
       <div className="max-w-md mx-auto flex items-center gap-2 rounded-2xl bg-green-700 text-white font-semibold p-3 shadow-lg">
         <Icono nombre="ok" className="size-7" /><span className="min-w-0 flex-1">{texto}</span>
+        {accion && (
+          <button type="button" onClick={accion.onClick}
+            className="pointer-events-auto relieve [--relieve:#14532d] min-h-12 px-3 rounded-xl bg-white text-green-900 font-bold flex items-center gap-1 shrink-0">
+            {accion.icono && <Icono nombre={accion.icono} className="size-5" />}{accion.texto}
+          </button>
+        )}
       </div>
     </div>
   );
