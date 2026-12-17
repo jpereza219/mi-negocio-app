@@ -98,6 +98,7 @@ export async function registrarVentas(repo: Repositorio, usuario: Usuario, d: Da
       precio: cambiado ? l.precio! : producto.precio,
       precioLista: cambiado ? producto.precio : undefined,
       costo: existencias.get(l.productoId)!.costo,
+      sinCosto: existencias.get(l.productoId)!.sinCosto || undefined,
       total: l.total,
       formaPago: d.formaPago,
       referencia: d.referencia?.trim() || undefined,

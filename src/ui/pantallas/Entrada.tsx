@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { repo, restablecerPin, useConsulta } from '../../datos';
 import { cargarEjemplo } from '../../datos/ejemplo';
 import type { Negocio, Usuario } from '../../dominio/tipos';
@@ -9,7 +9,7 @@ import { mensajeDeError } from '../formato';
 import { Asistente } from './Asistente';
 import { Unirse } from './Celulares';
 import { Restaurar } from './Copia';
-import { usuarioFijo } from '../../sinc/automatico';
+import { negocioQuitado, olvidarQuitado, usuarioFijo } from '../../sinc/automatico';
 import { ICONO_GIRO } from '../giro';
 
 type Paso = { tipo: 'inicio' } | { tipo: 'restaurar' } | { tipo: 'unirse'; codigo?: string } | { tipo: 'nuevo'; archivo?: boolean } | { tipo: 'usuarios'; negocio: Negocio } | { tipo: 'pin'; negocio: Negocio; usuario: Usuario };
@@ -17,6 +17,8 @@ type Paso = { tipo: 'inicio' } | { tipo: 'restaurar' } | { tipo: 'unirse'; codig
 /** Pantalla de entrada: elegir negocio y usuario, y escribir el PIN. */
 export function Entrada({ onEntrar }: { onEntrar: (u: Usuario) => void }) {
   const negocios = useConsulta(() => repo.negocios(), []);
+  const [quitado] = useState(negocioQuitado);
+  useEffect(() => { if (quitado) olvidarQuitado(); }, [quitado]);
   // Si la app se abrió con un enlace de invitación, va directo a conectar.
   const [paso, setPaso] = useState<Paso>(() => {
     const codigo = location.hash.match(/^#\/unir\/(.+)$/)?.[1];
@@ -59,6 +61,7 @@ export function Entrada({ onEntrar }: { onEntrar: (u: Usuario) => void }) {
     <div className="min-h-dvh max-w-md mx-auto flex flex-col">
       <Encabezado titulo={t.app} />
       <main className="p-4 seguro-pie flex flex-col gap-3">
+        {quitado && <Aviso tipo="alerta">{t.celulares.quitadoAqui}</Aviso>}
         {negocios.length === 0 ? (
           <>
             <h2 className="text-2xl font-bold">{t.entrada.bienvenida}</h2>

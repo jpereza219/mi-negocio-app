@@ -32,9 +32,9 @@ export async function exigirDiaAbierto(repo: Repositorio, negocioId: Id, puntoId
   if (await cierreDe(repo, negocioId, puntoId, dia)) throw new ErrorDeNegocio('diaCerrado');
 }
 
-export async function guardarAdjunto(repo: Repositorio, negocioId: Id, blob?: Blob): Promise<Id | undefined> {
+export async function guardarAdjunto(repo: Repositorio, negocioId: Id, blob?: Blob, privado?: boolean): Promise<Id | undefined> {
   if (!blob) return undefined;
   const id = nuevoId();
-  await repo.guardar({ adjuntos: [{ id, negocioId, blob, creadoEn: new Date().toISOString() }] });
+  await repo.guardar({ adjuntos: [{ id, negocioId, blob, creadoEn: new Date().toISOString(), privado: privado || undefined }] });
   return id;
 }

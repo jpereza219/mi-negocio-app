@@ -1,6 +1,6 @@
 import Dexie from 'dexie';
 import type { Filtro, Lote, Repositorio, Tabla, Tablas } from '../repositorio';
-import { recalcularExistencias } from '../../dominio/existencias';
+import { costosDeVentas, recalcularExistencias } from '../../dominio/existencias';
 import { TABLAS_EDITABLES, TABLAS_ENVIADAS, type AlmacenDeSinc, type AvisoDeCambio, type EstadoSinc, type Pendiente, type Registros, type TablaEnviada } from '../../sinc/tipos';
 import type { BaseDeDatos } from './bd';
 
@@ -90,7 +90,9 @@ export class RepositorioDexie implements Repositorio, AlmacenDeSinc {
         const ids = entrantes.map((x) => x.r.id);
         const [locales, versiones] = await Promise.all([this.bd.table(n).bulkGet(ids), this.bd.versiones.bulkGet(ids.map((id) => clave(n, id)))]);
         // Entra lo que no existe aquí o lo que cambió después que la copia de este celular.
-        const nuevos = entrantes.filter((x, i) => !locales[i] || x.t > (versiones[i]?.t ?? 0));
+        // La copia con costos reemplaza a la copia sin costos del mismo cambio (llegan por buzones distintos).
+        const conCosto = (x: { r: unknown }, i: number) => !!(locales[i] as { sinCosto?: boolean } | undefined)?.sinCosto && !(x.r as { sinCosto?: boolean }).sinCosto;
+        const nuevos = entrantes.filter((x, i) => !locales[i] || x.t > (versiones[i]?.t ?? 0) || (x.t === versiones[i]?.t && conCosto(x, i)));
         if (!nuevos.length) continue;
         if (TABLAS_EDITABLES.includes(n)) {
           entrantes.forEach((x, i) => {
@@ -129,6 +131,30 @@ export class RepositorioDexie implements Repositorio, AlmacenDeSinc {
   }
   async marcarAvisosVistos(ids: string[]) {
     await this.bd.avisos.bulkUpdate(ids.map((id) => ({ key: id, changes: { visto: true } })));
+  }
+
+  async completarCostos(negocioId: string): Promise<number> {
+    const [compras, ventas, ajustes, productos] = await Promise.all([
+      this.bd.compras.where('negocioId').equals(negocioId).toArray(), this.bd.ventas.where('negocioId').equals(negocioId).toArray(),
+      this.bd.ajustes.where('negocioId').equals(negocioId).toArray(), this.bd.productos.where('negocioId').equals(negocioId).toArray(),
+    ]);
+    const pendientes = ventas.filter((v) => v.sinCosto);
+    // Solo con todas las compras completas: si falta el costo de una, se espera a recibirlo.
+    if (!pendientes.length || compras.some((c) => c.sinCosto)) return 0;
+    const costos = costosDeVentas(compras, ventas, ajustes, new Set(productos.filter((p) => p.servicio).map((p) => p.id)));
+    await this.guardar({ ventas: pendientes.map(({ sinCosto: _, ...v }) => ({ ...v, costo: costos.get(v.id) ?? 0 })) });
+    const existencias = recalcularExistencias(negocioId, compras, ventas, ajustes, new Set(productos.filter((p) => p.servicio).map((p) => p.id)));
+    await this.bd.existencias.bulkPut(existencias);
+    return pendientes.length;
+  }
+
+  async borrarNegocio(negocioId: string): Promise<void> {
+    const tablas = this.bd.tables.filter((t) => !['negocios', 'sinc'].includes(t.name));
+    await this.bd.transaction('rw', this.bd.tables, async () => {
+      for (const t of tablas) if (t.schema.indexes.some((i) => i.name === 'negocioId')) await t.where('negocioId').equals(negocioId).delete();
+      await this.bd.negocios.delete(negocioId);
+      await this.bd.sinc.delete(negocioId);
+    });
   }
 
   async todo(negocioId: string): Promise<Registros> {

@@ -5,11 +5,13 @@ import { ESQUEMA_APP, ID_APP, URL_APK } from '../../config';
 import { almacen, repo, useConsulta } from '../../datos';
 import { formatearHora } from '../../dominio/periodos';
 import { useSesion } from '../../sesion/Sesion';
-import { hayPuente, invitar, ponerAlDia, unirseConCodigo } from '../../sinc/automatico';
-import { codigoDe, ErrorDeSinc, usuarioDe } from '../../sinc/motor';
-import type { Negocio, Usuario } from '../../dominio/tipos';
+import { hayPuente, invitar, ponerAlDia, quitarAccesoA, unirseConCodigo } from '../../sinc/automatico';
+import { esDelDueno } from '../../sinc/motor';
+import { formatearDia, diaDe } from '../../dominio/periodos';
+import { codigoDe, ErrorDeSinc, llaveDuenoDe, usuarioDe } from '../../sinc/motor';
+import type { Dispositivo, Negocio, Usuario } from '../../dominio/tipos';
 import { t } from '../../textos/es';
-import { Aviso, Boton, Campo, Encabezado, Icono, Pantalla, Tarjeta } from '../componentes';
+import { Aviso, Boton, Campo, Confirmacion, ElementoLista, Encabezado, Icono, Pantalla, Tarjeta } from '../componentes';
 import { compartir } from '../exportar';
 
 const C = t.celulares;
@@ -32,6 +34,7 @@ export function EstadoDeConexion() {
   const enLinea = useEnLinea();
   if (!datos?.e) return null;
   const { e, pendientes } = datos;
+  if (e.desconectado) return <Aviso tipo="alerta">{C.desconectado}</Aviso>;
   const sinRed = !enLinea || !!e.error;
   return (
     <Aviso tipo={sinRed ? 'alerta' : pendientes ? 'info' : 'exito'}>
@@ -116,9 +119,61 @@ export function Celulares() {
           {aviso && <Aviso tipo="exito">{aviso}</Aviso>}
           {error && <Aviso tipo="error">{error}</Aviso>}
           {estado && <Boton variante="secundario" icono="repetir" disabled={ocupado} onClick={actualizar}>{C.actualizar}</Boton>}
+          {estado?.llaveDueno && <Conectados />}
+          {estado && !estado.llaveDueno && !estado.usuarioId && !estado.desconectado && <Aviso tipo="info">{C.sinAccesoCompletoAqui}</Aviso>}
         </>
       )}
     </Pantalla>
+  );
+}
+
+type Fila = { d: Dispositivo; nombre: string; esteCelular: boolean; completo: boolean };
+
+/** Celulares conectados al negocio. El dueño le puede quitar el acceso a uno. */
+function Conectados() {
+  const { negocio, usuario } = useSesion();
+  const datos = useConsulta(async () => {
+    const e = await almacen.leerSinc(negocio.id);
+    const [todo, usuarios] = await Promise.all([almacen.todo(negocio.id), repo.listar('usuarios', { negocioId: negocio.id })]);
+    if (!e?.llaveDueno) return null;
+    const filas: Fila[] = await Promise.all((todo.dispositivos ?? []).map(async ({ r: d }) => {
+      const completo = await esDelDueno(d, e.llaveDueno!);
+      const vendedor = d.usuarioId ? usuarios.find((u) => u.id === d.usuarioId)?.nombre : undefined;
+      return { d, completo, esteCelular: d.id === e.dispositivo, nombre: vendedor ? C.celularDe(vendedor) : completo ? C.celularDueno : C.celularSinAcceso };
+    }));
+    return filas.sort((a, b) => Number(b.esteCelular) - Number(a.esteCelular) || a.d.creadoEn.localeCompare(b.d.creadoEn));
+  }, [negocio.id]);
+  const [quitar, setQuitar] = useState<Fila>();
+  const [ocupado, setOcupado] = useState(false);
+  const [error, setError] = useState('');
+  const [listo, setListo] = useState('');
+  if (!datos?.length) return null;
+  const activos = datos.filter((f) => !f.d.quitado);
+  const quitados = datos.filter((f) => f.d.quitado);
+  const confirmar = async () => {
+    if (!quitar) return;
+    setOcupado(true); setError('');
+    try { await quitarAccesoA(negocio.id, quitar.d.id, usuario.id); setListo(C.accesoQuitado(quitar.nombre)); setQuitar(undefined); }
+    catch (e) { setError(errorDeConexion(e)); } finally { setOcupado(false); }
+  };
+  return (
+    <Tarjeta className="flex flex-col gap-2">
+      <h2 className="font-bold">{C.conectados}</h2>
+      <p className="text-slate-700">{C.conectadosAyuda}</p>
+      {activos.map((f) => (
+        <ElementoLista key={f.d.id} icono="celular" titulo={f.esteCelular ? `${f.nombre} · ${C.esteCelular}` : f.nombre}
+          detalle={`${C.desde(formatearDia(diaDe(new Date(f.d.creadoEn))))}${f.completo || f.d.usuarioId ? '' : ` · ${C.conectarDeNuevo}`}`}
+          onClick={f.esteCelular ? undefined : () => setQuitar(f)} derecha={f.esteCelular ? undefined : <span className="text-red-700 font-semibold text-sm">{C.quitar}</span>} />
+      ))}
+      {quitados.length > 0 && <p className="text-sm text-slate-700">{C.quitados(quitados.map((f) => f.nombre).join(', '))}</p>}
+      {listo && <Aviso tipo="exito">{listo}</Aviso>}
+      {quitar && (
+        <Confirmacion titulo={C.quitarTitulo(quitar.nombre)} textoConfirmar={C.quitarConfirmar} variante="peligro" ocupado={ocupado} error={error}
+          onConfirmar={() => void confirmar()} onCancelar={() => { setQuitar(undefined); setError(''); }}>
+          <ul className="list-disc pl-5 flex flex-col gap-1">{C.quitarExplicacion.map((x) => <li key={x}>{x}</li>)}</ul>
+        </Confirmacion>
+      )}
+    </Tarjeta>
   );
 }
 
@@ -127,7 +182,8 @@ function enlaceAApp(texto: string): string | null {
   const codigo = codigoDe(texto);
   if (!codigo) return null;
   const usuario = usuarioDe(texto);
-  const ruta = `unir/${codigo}${usuario ? `/v/${usuario}` : ''}`;
+  const dueno = usuario ? undefined : llaveDuenoDe(texto);
+  const ruta = `unir/${codigo}${usuario ? `/v/${usuario}` : dueno ? `/d/${dueno}` : ''}`;
   return `intent://${ruta}#Intent;scheme=${ESQUEMA_APP};package=${ID_APP};S.browser_fallback_url=${encodeURIComponent(URL_APK)};end`;
 }
 

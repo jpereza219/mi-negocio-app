@@ -35,5 +35,6 @@ export function abrirBase(nombre = 'mi-negocio'): BaseDeDatos {
   bd.version(2).stores({ sinc: 'negocioId', cola: '++n, negocioId', versiones: 'clave, negocioId' });
   bd.version(3).stores({ avisos: 'id, negocioId' });
   bd.version(4).stores({ movimientosCaja: conDia, pagosProveedores: conDia });
+  bd.version(5).stores({ dispositivos: simple });
   return bd;
 }

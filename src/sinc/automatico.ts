@@ -1,7 +1,7 @@
 import { URL_WEB } from '../config';
 import { almacen, repo } from '../datos';
 import type { Id, Negocio } from '../dominio/tipos';
-import { activar, sincronizar, subirCopia, unirse, usuarioDe } from './motor';
+import { activar, codigoDeInvitacion, ErrorDeSinc, quitarAcceso, sincronizar, subirCopia, unirse, usuarioDe } from './motor';
 import { PuenteHttp } from './puente';
 
 /** Servidor puente publicado (carpeta puente/). Solo recibe texto cifrado. */
@@ -21,10 +21,33 @@ export function ponerAlDia(): Promise<void> {
   enCurso = (async () => {
     do {
       repetir = false;
-      for (const e of await almacen.listarSinc()) await sincronizar(almacen, puente, e.negocioId).catch(() => undefined);
+      for (const e of await almacen.listarSinc()) {
+        const r = await sincronizar(almacen, puente, e.negocioId).catch(() => undefined);
+        if (r?.quitado) avisarQuitado(e.negocioId);
+      }
     } while (repetir);
   })().finally(() => { enCurso = null; });
   return enCurso;
+}
+
+/** El dueño le quitó el acceso a este celular: se anota para avisar en la entrada y se vuelve a ella. */
+const QUITADO = 'negocio-quitado';
+function avisarQuitado(negocioId: Id) {
+  try { localStorage.setItem(QUITADO, negocioId); } catch { /* nada */ }
+  location.hash = '#/';
+  location.reload();
+}
+/** Si a este celular le quitaron el acceso a un negocio. `olvidar` borra la nota una vez mostrada. */
+export function negocioQuitado(): boolean {
+  try { return !!localStorage.getItem(QUITADO); } catch { return false; }
+}
+export function olvidarQuitado() {
+  try { localStorage.removeItem(QUITADO); } catch { /* nada */ }
+}
+
+/** El dueño le quita el acceso a otro celular. */
+export async function quitarAccesoA(negocioId: Id, dispositivoId: string, porUsuarioId: Id) {
+  await quitarAcceso(almacen, puente, negocioId, dispositivoId, porUsuarioId);
 }
 
 /** Se pone al día sola: al abrir la app, al guardar algo, al volver la red, al volver a la app y cada medio minuto. */
@@ -45,9 +68,13 @@ export function iniciarConexion() {
  */
 export async function invitar(negocioId: Id, usuarioId?: Id): Promise<{ codigo: string; enlace: string; ruta: string }> {
   const previo = await almacen.leerSinc(negocioId);
-  const codigo = previo?.llave ?? await activar(almacen, puente, negocioId);
-  if (previo) { await sincronizar(almacen, puente, negocioId); await subirCopia(almacen, puente, previo); }
-  const ruta = `unir/${codigo}${usuarioId ? `/v/${usuarioId}` : ''}`;
+  if (!previo) await activar(almacen, puente, negocioId);
+  else await sincronizar(almacen, puente, negocioId);
+  const e = await almacen.leerSinc(negocioId);
+  if (!e || e.desconectado) throw new ErrorDeSinc('codigoInvalido');
+  if (previo) await subirCopia(almacen, puente, e);
+  const codigo = codigoDeInvitacion(e, usuarioId);
+  const ruta = `unir/${codigo}`;
   return { codigo, ruta, enlace: `${URL_WEB}#/${ruta}` };
 }
 

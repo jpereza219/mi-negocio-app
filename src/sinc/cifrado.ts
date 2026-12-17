@@ -47,3 +47,31 @@ export async function descifrar(llave: string, mensaje: string): Promise<unknown
   const plano = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: todo.subarray(0, 12) }, await importar(llave), todo.subarray(12)));
   return JSON.parse(new TextDecoder().decode(await pasar(plano, new DecompressionStream('gzip'))));
 }
+
+/**
+ * Cada celular tiene su propio par de llaves (ECDH P-256). La pública se comparte con los demás celulares del negocio;
+ * la privada nunca sale del celular. Con ellas dos celulares obtienen una llave que solo ellos conocen:
+ * así el dueño puede enviar una llave nueva a cada celular sin que la lea el celular al que le quitó el acceso.
+ */
+export async function nuevoParDeLlaves(): Promise<{ privada: JsonWebKey; publica: string }> {
+  const par = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  return {
+    privada: await crypto.subtle.exportKey('jwk', par.privateKey),
+    publica: aBase64(new Uint8Array(await crypto.subtle.exportKey('raw', par.publicKey)), true),
+  };
+}
+
+/** Llave entre dos celulares: la misma con (mi privada, su pública) que con (su privada, mi pública). */
+export async function llaveEntre(privada: JsonWebKey, publica: string): Promise<string> {
+  const mia = await crypto.subtle.importKey('jwk', privada, { name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits']);
+  const suya = await crypto.subtle.importKey('raw', deBase64(publica), { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: suya }, mia, 256));
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array([...texto.encode('caja-clara:entre:'), ...bits])));
+  return aBase64(h, true);
+}
+
+/** Firma corta con una llave (HMAC-SHA256). Prueba que quien la hizo tenía la llave. */
+export async function firmar(llave: string, contenido: string): Promise<string> {
+  const k = await crypto.subtle.importKey('raw', deBase64(llave), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return aBase64(new Uint8Array(await crypto.subtle.sign('HMAC', k, texto.encode(contenido))), true);
+}

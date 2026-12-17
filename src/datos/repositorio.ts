@@ -1,6 +1,6 @@
 import type {
   Abono, Adjunto, Ajuste, CambioDePrecio, Cierre, Cliente, Compra, Dia, Existencia, Gasto, Id,
-  MovimientoCaja, Negocio, PagoProveedor, Producto, Punto, Usuario, Venta,
+  Dispositivo, MovimientoCaja, Negocio, PagoProveedor, Producto, Punto, Usuario, Venta,
 } from '../dominio/tipos';
 
 /** Las tablas del modelo y el tipo de registro de cada una. */
@@ -21,6 +21,7 @@ export interface Tablas {
   movimientosCaja: MovimientoCaja;
   pagosProveedores: PagoProveedor;
   adjuntos: Adjunto;
+  dispositivos: Dispositivo;
 }
 export type Tabla = keyof Tablas;
 

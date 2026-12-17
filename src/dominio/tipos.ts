@@ -127,6 +127,8 @@ export interface Existencia {
   productoId: Id;
   cantidad: Milesimas;
   costo: CostoUnitario;
+  /** El costo no se conoce en este celular (celular de un vendedor, o falta recibir el costo de una compra). */
+  sinCosto?: boolean;
 }
 
 interface Movimiento {
@@ -156,6 +158,8 @@ export interface Compra extends Movimiento {
   costoDespues: CostoUnitario;
   /** Precio de venta vigente al comprar, para estimar la ganancia de la compra. */
   precioVigente: Centavos;
+  /** Copia sin costos, la que reciben los celulares de los vendedores. */
+  sinCosto?: boolean;
 }
 
 export interface Gasto extends Movimiento {
@@ -208,6 +212,8 @@ export interface Venta extends Movimiento {
   ticketId?: Id;
   /** Precio de lista por unidad base cuando el dueño vendió a otro precio. */
   precioLista?: Centavos;
+  /** Hecha en un celular sin costos: el celular del dueño le pone el costo al recibirla. */
+  sinCosto?: boolean;
 }
 
 export interface Cliente {
@@ -273,7 +279,25 @@ export interface Adjunto {
   id: Id;
   negocioId: Id;
   blob: Blob;
+  /** Foto del recibo de una compra: muestra costos, así que no llega a los celulares de los vendedores. */
+  privado?: boolean;
   creadoEn: string;
+}
+
+/**
+ * Celular conectado al negocio. Se guarda en todos los celulares para que el dueño vea cuáles hay y pueda quitarle el acceso a uno.
+ * `publica`: su llave pública. `prueba`: firma con la llave del dueño; solo la tiene un celular del dueño.
+ */
+export interface Dispositivo {
+  id: Id;
+  negocioId: Id;
+  /** Celular de un vendedor: el usuario que entra en él. */
+  usuarioId?: Id;
+  dueno: boolean;
+  publica: string;
+  prueba?: string;
+  creadoEn: string;
+  quitado?: { por: Id; cuando: string };
 }
 
 export const idExistencia = (puntoId: Id, productoId: Id) => `${puntoId}|${productoId}`;

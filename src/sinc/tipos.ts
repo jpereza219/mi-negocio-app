@@ -4,7 +4,7 @@ import type { Id } from '../dominio/tipos';
 /** El inventario no viaja: cada celular lo calcula con los movimientos. */
 export type TablaEnviada = Exclude<Tabla, 'existencias'>;
 export const TABLAS_ENVIADAS: TablaEnviada[] = [
-  'negocios', 'usuarios', 'puntos', 'productos', 'cambiosDePrecio', 'clientes', 'compras', 'gastos', 'ventas', 'abonos', 'cierres', 'ajustes', 'movimientosCaja', 'pagosProveedores', 'adjuntos',
+  'negocios', 'usuarios', 'puntos', 'productos', 'cambiosDePrecio', 'clientes', 'compras', 'gastos', 'ventas', 'abonos', 'cierres', 'ajustes', 'movimientosCaja', 'pagosProveedores', 'adjuntos', 'dispositivos',
 ];
 
 /**
@@ -46,6 +46,15 @@ export interface EstadoSinc {
   error?: 'sinConexion' | 'servidor';
   /** Celular de un vendedor: solo ese usuario puede entrar en este celular. */
   usuarioId?: Id;
+  /** Llave del dueño: solo la tienen sus celulares. Con ella viajan los costos, que no llegan a los vendedores. */
+  llaveDueno?: string;
+  canalDueno?: string;
+  cursorDueno?: number;
+  /** Llaves propias de este celular (ver Dispositivo). La privada nunca sale de aquí. */
+  privada?: JsonWebKey;
+  publica?: string;
+  /** El negocio cambió de llave y no se la dieron a este celular: quedó desconectado. */
+  desconectado?: boolean;
 }
 
 export interface Pendiente { n: number; negocioId: Id; t: number; registros: Registros }
@@ -62,14 +71,22 @@ export interface AlmacenDeSinc {
   aplicar(negocioId: Id, registros: Registros): Promise<number>;
   /** Todos los registros del negocio, para la copia completa. */
   todo(negocioId: Id): Promise<Registros>;
+  /** Celular del dueño: pone el costo a las ventas hechas en celulares sin costos. Devuelve cuántas completó. */
+  completarCostos(negocioId: Id): Promise<number>;
+  /** Borra el negocio de este celular (cuando el dueño le quitó el acceso). */
+  borrarNegocio(negocioId: Id): Promise<void>;
 }
 
 /** Mensaje entre celulares, antes de cifrar. */
 export interface Mensaje {
   v: 1;
   de: string;
-  tipo: 'cambios' | 'copia' | 'pedirCopia';
+  tipo: 'cambios' | 'copia' | 'pedirCopia' | 'llaves';
   registros?: RegistrosEnTexto;
+  /** tipo 'llaves': llave pública de quien envía, llaves nuevas cifradas para cada celular y celulares quitados. */
+  pub?: string;
+  llaves?: Record<string, string>;
+  quitados?: string[];
 }
 /** Igual que Registros, pero con las fotos convertidas a texto para poder enviarlas. */
 export type RegistrosEnTexto = { [K in TablaEnviada]?: { r: unknown; t: number; b?: number }[] };

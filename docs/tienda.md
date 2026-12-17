@@ -51,7 +51,7 @@ SUS DATOS SON SOLO SUYOS
 • No pedimos ni guardamos números de tarjeta.
 
 CON VENDEDORES
-Cada vendedor entra con su PIN y solo ve lo que necesita para vender y cerrar su caja. Si sus vendedores usan su propio celular, puede conectarlos: sus ventas le llegan solas cuando hay internet, cifradas para que nadie más pueda leerlas.
+Cada vendedor entra con su PIN y solo ve lo que necesita para vender y cerrar su caja. Si sus vendedores usan su propio celular, puede conectarlos: sus ventas le llegan solas cuando hay internet, cifradas para que nadie más pueda leerlas. Los costos y las ganancias no llegan al celular del vendedor, y si alguien deja de trabajar con usted, le quita el acceso con un toque.
 
 IMPORTANTE
 Caja Clara no cobra ni recibe dinero. Solo anota las ventas y la forma de pago que usted elige.

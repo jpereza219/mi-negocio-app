@@ -45,7 +45,7 @@ export async function registrarCompra(repo: Repositorio, usuario: Usuario, d: Da
     proveedor: d.proveedor?.trim() || undefined,
     aCredito: d.aCredito || undefined,
     nota: d.nota?.trim() || undefined,
-    reciboAdjuntoId: await guardarAdjunto(repo, base.negocioId, d.recibo),
+    reciboAdjuntoId: await guardarAdjunto(repo, base.negocioId, d.recibo, true),
     inventarioAntes: existencia.cantidad,
     costoAntes: existencia.costo,
     costoDespues,

@@ -8,8 +8,8 @@ import {
 } from '../datos/operaciones';
 import { recalcularExistencias } from '../dominio/existencias';
 import type { Negocio, Producto, Punto, Usuario } from '../dominio/tipos';
-import { canalDe, cifrar, descifrar, llaveValida, nuevaLlave } from './cifrado';
-import { activar, codigoDe, sincronizar, unirse } from './motor';
+import { canalDe, cifrar, descifrar, llaveEntre, llaveValida, nuevaLlave, nuevoParDeLlaves } from './cifrado';
+import { activar, codigoDe, codigoDeInvitacion, esDelDueno, llaveDuenoDe, quitarAcceso, sincronizar, unirse, usuarioDe } from './motor';
 import { PuenteEnMemoria } from './puente';
 
 let n = 0;
@@ -29,7 +29,8 @@ beforeEach(async () => {
     vendedores: [{ nombre: 'María', pin: '1111', punto: 0 }],
   }, 'Inventario al empezar');
   ({ negocio, dueno: usuarioDueno } = creado); punto = creado.puntos[0]; gasolina = creado.productos[0];
-  codigo = await activar(dueno, puente, negocio.id);
+  await activar(dueno, puente, negocio.id);
+  codigo = codigoDeInvitacion((await dueno.leerSinc(negocio.id))!);
   await unirse(vendedor, puente, codigo);
   usuarioVendedor = (await vendedor.listar('usuarios', { negocioId: negocio.id })).find((u) => u.rol === 'vendedor')!;
 });
@@ -87,7 +88,8 @@ describe('conexión entre celulares', () => {
     expect(await vendedor.contarPendientes(negocio.id)).toBe(1);
     expect(await sincronizar(vendedor, puente, negocio.id)).toEqual({ enviados: 1, recibidos: 0 });
     expect(await vendedor.contarPendientes(negocio.id)).toBe(0);
-    expect((await sincronizar(dueno, puente, negocio.id)).recibidos).toBe(1);
+    // Llega por los dos buzones (sin costos y con costos) y queda la copia con costos.
+    expect((await sincronizar(dueno, puente, negocio.id)).recibidos).toBeGreaterThan(0);
     expect(await dueno.obtener('ventas', venta.id)).toEqual(venta);
     expect((await inventario(dueno, negocio.id))[0].cantidad).toBe(190000);
     // Recibir de nuevo no duplica nada.
@@ -200,6 +202,118 @@ describe('conexión entre celulares', () => {
     }, '');
     expect(await solo.contarPendientes(otro.id)).toBe(0);
     expect(await sincronizar(solo, puente, otro.id)).toEqual({ enviados: 0, recibidos: 0 });
+  });
+});
+
+describe('celulares de vendedores y quitar el acceso', () => {
+  let celVendedor: RepositorioDexie;
+  const estado = async (r: RepositorioDexie) => (await r.leerSinc(negocio.id))!;
+  const dispositivos = async (r: RepositorioDexie) => (await r.todo(negocio.id)).dispositivos!.map((x) => x.r);
+  beforeEach(async () => {
+    celVendedor = celular();
+    const maria = (await dueno.listar('usuarios', { negocioId: negocio.id })).find((u) => u.rol === 'vendedor')!;
+    const invitacion = codigoDeInvitacion(await estado(dueno), maria.id);
+    expect(usuarioDe(`unir/${invitacion}`)).toBe(maria.id);
+    expect(llaveDuenoDe(`unir/${invitacion}`)).toBeUndefined();
+    await unirse(celVendedor, puente, invitacion);
+  });
+
+  it('las llaves de dos celulares dan la misma llave entre ellos', async () => {
+    const a = await nuevoParDeLlaves(), b = await nuevoParDeLlaves(), c = await nuevoParDeLlaves();
+    expect(await llaveEntre(a.privada, b.publica)).toBe(await llaveEntre(b.privada, a.publica));
+    expect(await llaveEntre(c.privada, b.publica)).not.toBe(await llaveEntre(a.privada, b.publica));
+  });
+
+  it('el celular del vendedor recibe cantidades pero no costos', async () => {
+    const e = await estado(celVendedor);
+    expect(e.llaveDueno).toBeUndefined();
+    const [compra] = await celVendedor.listar('compras', { negocioId: negocio.id });
+    expect(compra).toMatchObject({ cantidad: 200000, costoTotal: 0, costoDespues: 0, sinCosto: true });
+    expect(await inventario(celVendedor, negocio.id)).toEqual([expect.objectContaining({ cantidad: 200000, costo: 0, sinCosto: true })]);
+    // Una compra nueva del dueño llega sin costo; al dueño en su otro celular, con costo.
+    await registrarCompra(dueno, usuarioDueno, { puntoId: punto.id, productoId: gasolina.id, cantidad: 100000, costoTotal: 280000 });
+    await sincronizar(dueno, puente, negocio.id);
+    await sincronizar(celVendedor, puente, negocio.id);
+    await sincronizar(vendedor, puente, negocio.id);
+    expect((await celVendedor.listar('compras', { negocioId: negocio.id })).every((c) => c.costoTotal === 0)).toBe(true);
+    expect((await inventario(celVendedor, negocio.id))[0].cantidad).toBe(300000);
+    expect(await inventario(vendedor, negocio.id)).toEqual(await inventario(dueno, negocio.id));
+    expect((await inventario(vendedor, negocio.id))[0].sinCosto).toBeUndefined();
+  });
+
+  it('la venta del vendedor llega sin costo y el celular del dueño le pone el costo', async () => {
+    const maria = (await celVendedor.listar('usuarios', { negocioId: negocio.id })).find((u) => u.rol === 'vendedor')!;
+    const venta = await vender(celVendedor, maria, 10);
+    expect(venta).toMatchObject({ costo: 0, sinCosto: true });
+    await sincronizar(celVendedor, puente, negocio.id);
+    await sincronizar(dueno, puente, negocio.id);
+    expect(await dueno.obtener('ventas', venta.id)).toMatchObject({ costo: 250000 });
+    expect((await dueno.obtener('ventas', venta.id))!.sinCosto).toBeUndefined();
+    // El otro celular del dueño recibe la venta con su costo; el del vendedor la sigue viendo sin costo.
+    await sincronizar(vendedor, puente, negocio.id);
+    await sincronizar(celVendedor, puente, negocio.id);
+    expect(await vendedor.obtener('ventas', venta.id)).toMatchObject({ costo: 250000 });
+    expect(await celVendedor.obtener('ventas', venta.id)).toMatchObject({ costo: 0 });
+  });
+
+  it('cada celular queda registrado; solo los del dueño tienen la prueba válida', async () => {
+    await sincronizar(dueno, puente, negocio.id);
+    const lista = await dispositivos(dueno);
+    expect(lista).toHaveLength(3);
+    const kd = (await estado(dueno)).llaveDueno!;
+    const delDueno = await Promise.all(lista.map((d) => esDelDueno(d, kd)));
+    expect(delDueno.filter(Boolean)).toHaveLength(2);
+    expect(lista.find((d) => d.usuarioId)?.dueno).toBe(false);
+  });
+
+  it('quitar el acceso: el celular quitado borra el negocio y los demás siguen conectados', async () => {
+    await sincronizar(dueno, puente, negocio.id);
+    const delVendedor = (await dispositivos(dueno)).find((d) => d.usuarioId)!;
+    // Otro vendedor que se queda.
+    const otro = celular();
+    await unirse(otro, puente, codigoDeInvitacion(await estado(dueno), usuarioVendedor.id));
+    await sincronizar(dueno, puente, negocio.id);
+    const llaveVieja = (await estado(dueno)).llave;
+
+    await quitarAcceso(dueno, puente, negocio.id, delVendedor.id, usuarioDueno.id);
+    expect((await estado(dueno)).llave).not.toBe(llaveVieja);
+    expect((await dispositivos(dueno)).find((d) => d.id === delVendedor.id)?.quitado).toBeTruthy();
+
+    // El celular quitado: al conectarse, borra el negocio.
+    expect((await sincronizar(celVendedor, puente, negocio.id)).quitado).toBe(true);
+    expect(await celVendedor.negocios()).toEqual([]);
+    expect(await celVendedor.listar('ventas', { negocioId: negocio.id })).toEqual([]);
+    expect(await celVendedor.leerSinc(negocio.id)).toBeUndefined();
+
+    // Los demás reciben la llave nueva y siguen recibiendo cambios.
+    await sincronizar(vendedor, puente, negocio.id);
+    await sincronizar(otro, puente, negocio.id);
+    expect((await estado(vendedor)).llave).toBe((await estado(dueno)).llave);
+    expect((await estado(vendedor)).llaveDueno).toBe((await estado(dueno)).llaveDueno);
+    expect((await estado(otro)).llave).toBe((await estado(dueno)).llave);
+    expect((await estado(otro)).llaveDueno).toBeUndefined();
+    const venta = await vender(otro, usuarioVendedor, 3);
+    await sincronizar(otro, puente, negocio.id);
+    await sincronizar(dueno, puente, negocio.id);
+    expect(await dueno.obtener('ventas', venta.id)).toMatchObject({ costo: 250000 });
+
+    // La invitación vieja ya no sirve.
+    await expect(unirse(celular(), puente, `${llaveVieja}/v/${usuarioVendedor.id}`)).rejects.toMatchObject({ clave: 'codigoInvalido' });
+  });
+
+  it('un celular que se hace pasar por el dueño no recibe la llave del dueño', async () => {
+    await sincronizar(dueno, puente, negocio.id);
+    const kd = (await estado(dueno)).llaveDueno!;
+    const delVendedor = (await dispositivos(dueno)).find((d) => d.usuarioId)!;
+    expect(await esDelDueno({ ...delVendedor, dueno: true, prueba: 'inventada' }, kd)).toBe(false);
+    const yo = (await estado(dueno)).dispositivo;
+    const solo = (await dispositivos(dueno)).find((d) => d.id !== delVendedor.id && d.id !== yo)!;
+    // Quitar el otro celular del dueño: el del vendedor recibe la llave nueva, pero no la del dueño.
+    await quitarAcceso(dueno, puente, negocio.id, solo.id, usuarioDueno.id);
+    await sincronizar(celVendedor, puente, negocio.id);
+    expect((await estado(celVendedor)).llave).toBe((await estado(dueno)).llave);
+    expect((await estado(celVendedor)).llaveDueno).toBeUndefined();
+    expect((await sincronizar(vendedor, puente, negocio.id)).quitado).toBe(true);
   });
 });
 
