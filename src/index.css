@@ -85,7 +85,7 @@ html.oscuro .border-blue-700:not(.bg-blue-700) { border-color: color-mix(in srgb
 .seguro-pie { padding-bottom: calc(1.5rem + var(--seguro-abajo)); }
 .seguro-asistente { padding-bottom: calc(7rem + var(--seguro-abajo)); }
 .seguro-contenido { padding-bottom: calc(6rem + var(--seguro-abajo)); }
-.seguro-aviso { bottom: calc(9.75rem + var(--seguro-abajo)); }
+.seguro-aviso { bottom: calc(12.5rem + var(--seguro-abajo)); }
 .ayuda-arriba { top: calc(4.5rem + var(--seguro-arriba)); }
 .ayuda-abajo { bottom: calc(8.5rem + var(--seguro-abajo)); }
 .ayuda-resaltada { outline: 4px solid #f59e0b; outline-offset: 3px; border-radius: 0.9rem; position: relative; z-index: 30; }
