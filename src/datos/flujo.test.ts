@@ -5,6 +5,7 @@ import { RepositorioDexie } from './dexie/repositorioDexie';
 import { ErrorDeNegocio } from './errores';
 import type { Repositorio } from './repositorio';
 import {
+  usoDeNegocios, usoDeVendedores,
   aceptarDiferenciaDeInventario, ajustarVentaCerrada, anularVenta, cerrarDia, crearNegocio, guardarProducto,
   guardarPunto, guardarUsuario, marcarRevisado, nuevoId, registrarAbono, registrarCompra, registrarGasto, registrarMovimientoCaja, registrarPagoProveedor,
   registrarVenta, registrarVentas, restablecerPin, nuevoCodigoDelNegocio,
@@ -291,5 +292,22 @@ describe('código de recuperación del dueño', () => {
     expect((await restablecerPin(repo, viejo.dueno.id, codigo, '5678')).pin).toBe('5678');
     await falla(nuevoCodigoDelNegocio(repo, vendedor), 'soloDueno');
     await falla(restablecerPin(repo, vendedor.id, codigo, '5678'), 'soloDueno');
+  });
+});
+
+describe('planes (apagados hasta que haya fecha de inicio)', () => {
+  it('cuenta lo que tiene y conserva lo creado antes del inicio', async () => {
+    // Hoy no hay límites.
+    expect(await usoDeVendedores(repo, negocio.id)).toEqual({ cantidad: 1, cupo: undefined });
+    expect((await usoDeNegocios(repo)).cupo).toBeUndefined();
+    // Con planes desde el día siguiente: el plan gratis permite 2 vendedores y 1 negocio.
+    const inicio = '2026-12-11T00:00:00.000Z';
+    expect(await usoDeVendedores(repo, negocio.id, inicio)).toEqual({ cantidad: 1, cupo: 2 });
+    expect(await usoDeNegocios(repo, inicio)).toEqual({ cantidad: 1, cupo: 1 });
+    // Tres vendedores creados antes del inicio: los conserva todos.
+    for (const nombre of ['Rosa', 'Pedro']) {
+      await guardarUsuario(repo, dueno, { ...vendedor, id: nuevoId(), nombre });
+    }
+    expect(await usoDeVendedores(repo, negocio.id, inicio)).toEqual({ cantidad: 3, cupo: 3 });
   });
 });

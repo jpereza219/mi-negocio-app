@@ -24,6 +24,7 @@ export function Mas() {
       <ElementoLista icono="config" titulo={t.mas.configuracion} onClick={() => navegar('/configuracion')} />
       <ElementoLista icono="celular" titulo={t.celulares.titulo} onClick={() => navegar('/celulares')} />
       <ElementoLista icono="descargar" titulo={t.copia.titulo} onClick={() => navegar('/copia')} />
+      <ElementoLista icono="etiqueta" titulo={t.plan.entrada} detalle={t.plan.entradaAyuda} onClick={() => navegar('/plan')} />
       <ElementoLista icono="archivo" titulo={t.mas.privacidad} onClick={() => { location.href = `${import.meta.env.BASE_URL}privacidad.html`; }} />
       <ElementoLista icono="info" titulo={t.mas.comentarios} detalle={t.mas.comentariosAyuda} onClick={() => {
         const aparato = `${Capacitor.getPlatform()} · ${navigator.userAgent.match(/Android [\d.]+|iPhone OS [\d_]+/)?.[0] ?? ''}`.trim();

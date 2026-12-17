@@ -18,8 +18,8 @@ export const URL_APK = 'https://github.com/jpereza219/mi-negocio-app/releases/do
 export const ESQUEMA_APP = 'cajaclara';
 
 /**
- * Límites por plan, para cobrar más adelante. Sin número = sin límite (hoy la app es gratis).
- * negocios: negocios propios (sin contar los de ejemplo) en un celular.
- * vendedoresPorNegocio: vendedores activos en cada negocio.
+ * Día en que empiezan los planes (ISO, por ejemplo '2027-03-01T00:00:00.000Z').
+ * Sin fecha, la app es gratis y sin límites. Lo creado antes de esa fecha se conserva gratis.
+ * Los planes y sus límites están en src/dominio/planes.ts.
  */
-export const LIMITES: { negocios?: number; vendedoresPorNegocio?: number } = {};
+export const INICIO_DE_PLANES: string | undefined = undefined;

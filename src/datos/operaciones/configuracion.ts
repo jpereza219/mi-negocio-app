@@ -2,13 +2,32 @@ import { ErrorDeNegocio } from '../errores';
 import type { Repositorio } from '../repositorio';
 import type { DatosIniciales } from '../../dominio/inicio';
 import type { Centavos, Negocio, Producto, Punto, Usuario } from '../../dominio/tipos';
-import { LIMITES } from '../../config';
+import { INICIO_DE_PLANES } from '../../config';
+import { cupo, lleno, PLANES, type Plan } from '../../dominio/planes';
 import { exigirDueno, nuevoId } from './comunes';
 import { huellaDeCodigo, nuevoCodigoDeRecuperacion } from '../recuperacion';
 
+/** Plan de este celular. Mientras no se cobre dentro de la app, todos están en el gratis. */
+export const planActual = (): Plan => 'gratis';
+
+/** Negocios propios (sin los de ejemplo) y cuántos permite el plan. */
+export async function usoDeNegocios(repo: Repositorio, inicio = INICIO_DE_PLANES) {
+  const propios = (await repo.negocios()).filter((n) => !n.esEjemplo);
+  return { cantidad: propios.length, cupo: cupo(PLANES[planActual()].negocios, inicio, propios.map((n) => n.creadoEn)) };
+}
+
+/** Vendedores activos de un negocio y cuántos permite el plan. */
+export async function usoDeVendedores(repo: Repositorio, negocioId: string, inicio = INICIO_DE_PLANES, sin?: string) {
+  const activos = (await repo.listar('usuarios', { negocioId })).filter((u) => u.rol === 'vendedor' && u.activo);
+  return {
+    cantidad: activos.filter((u) => u.id !== sin).length,
+    cupo: cupo(PLANES[planActual()].vendedoresPorNegocio, inicio, activos.map((u) => u.creadoEn)),
+  };
+}
+
 async function revisarLimiteDeNegocios(repo: Repositorio) {
-  if (LIMITES.negocios === undefined) return;
-  if ((await repo.negocios()).filter((n) => !n.esEjemplo).length >= LIMITES.negocios) throw new ErrorDeNegocio('limiteNegocios');
+  const uso = await usoDeNegocios(repo);
+  if (lleno(uso.cupo, uso.cantidad)) throw new ErrorDeNegocio('limiteNegocios');
 }
 import { registrarCompra } from './compras';
 
@@ -50,7 +69,8 @@ export async function crearNegocioCompleto(
   if (d.productos.some((p) => p.inventario > 0 && !(p.costoInventario > 0))) throw new ErrorDeNegocio('costoInventarioObligatorio');
   if (d.vendedores.some((v) => !pinValido(v.pin))) throw new ErrorDeNegocio('pinInvalido');
   if (d.vendedores.some((v) => !d.puntos[v.punto])) throw new ErrorDeNegocio('puntoObligatorio');
-  if (LIMITES.vendedoresPorNegocio !== undefined && d.vendedores.length > LIMITES.vendedoresPorNegocio) throw new ErrorDeNegocio('limiteVendedores');
+  const cupoVendedores = cupo(PLANES[planActual()].vendedoresPorNegocio, INICIO_DE_PLANES, []);
+  if (cupoVendedores !== undefined && d.vendedores.length > cupoVendedores) throw new ErrorDeNegocio('limiteVendedores');
   await revisarLimiteDeNegocios(repo);
 
   const creadoEn = ahora.toISOString();
@@ -97,10 +117,13 @@ export async function guardarUsuario(repo: Repositorio, usuario: Usuario, editad
   if (!editado.nombre.trim()) throw new ErrorDeNegocio('nombreObligatorio');
   if (!pinValido(editado.pin)) throw new ErrorDeNegocio('pinInvalido');
   if (editado.rol === 'vendedor' && !editado.puntoId) throw new ErrorDeNegocio('puntoObligatorio');
-  if (LIMITES.vendedoresPorNegocio !== undefined && editado.rol === 'vendedor' && editado.activo) {
-    const otros = (await repo.listar('usuarios', { negocioId: editado.negocioId }))
-      .filter((u) => u.rol === 'vendedor' && u.activo && u.id !== editado.id);
-    if (otros.length >= LIMITES.vendedoresPorNegocio) throw new ErrorDeNegocio('limiteVendedores');
+  if (editado.rol === 'vendedor' && editado.activo) {
+    const anterior = (await repo.listar('usuarios', { negocioId: editado.negocioId })).find((u) => u.id === editado.id);
+    // Volver a guardar a un vendedor que ya estaba activo nunca se bloquea.
+    if (!(anterior?.rol === 'vendedor' && anterior.activo)) {
+      const uso = await usoDeVendedores(repo, editado.negocioId, INICIO_DE_PLANES, editado.id);
+      if (lleno(uso.cupo, uso.cantidad)) throw new ErrorDeNegocio('limiteVendedores');
+    }
   }
   await repo.guardar({ usuarios: [editado] });
 }

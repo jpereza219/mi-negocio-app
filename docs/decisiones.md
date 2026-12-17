@@ -134,7 +134,7 @@ Tras probar el APK en un celular:
 ## Tipo de negocio, dos celulares del dueño, espacio e íconos (séptima ronda, 13 de diciembre de 2026)
 
 - **El tipo de negocio se guarda** y adapta la app: palabras (en agua y mototaxis, "chofer" en vez de vendedor, "pipa" o "mototaxi" en vez de punto de venta), el color de la barra de arriba y el ícono del negocio. Se cambia en Configuración → Datos del negocio. Los negocios creados antes no tienen tipo y se ven como siempre.
-- **Varios negocios y límites:** un dueño puede tener varios negocios y cada uno varios vendedores. Para cobrar por plan más adelante, `LIMITES` en `src/config.ts` permite fijar cuántos negocios y vendedores; hoy no hay límite.
+- **Varios negocios y límites:** un dueño puede tener varios negocios y cada uno varios vendedores. Los límites por plan están en `src/dominio/planes.ts` y se encienden con `INICIO_DE_PLANES` en `src/config.ts` (ver la décima ronda).
 - **Dos celulares del dueño:** cada cambio lleva la versión que conocía el celular que lo hizo. Si dos celulares cambian el mismo dato sin enterarse, queda el más reciente (como antes) y el celular cuyo cambio se reemplazó le muestra al dueño un aviso en el Panel y en Más, con el precio que había puesto y el que quedó. Las ventas, compras y cierres nunca chocan: siempre son registros nuevos.
 - **Poco espacio:** la app revisa el espacio al abrir, cada 10 minutos y al volver a ella. Con menos de 150 MB libres para la app muestra un aviso y deja de guardar fotos nuevas; todo lo demás se sigue guardando. Si algo no se pudo guardar por falta de espacio, lo dice claro. En la versión web pide al navegador que no borre los datos.
 - **Íconos de productos:** 30 íconos dibujados para la app. Se sugieren por el nombre (bujía, filtro, gasolina, viaje…), la unidad o el tipo de negocio, y el dueño puede elegir otro. No hay fotos de productos: pesan mucho más y viajarían a todos los celulares.
@@ -168,3 +168,21 @@ Tras probar el APK en un celular:
 - **Límite conocido:** la app confía en los celulares conectados. Alguien que modificara la app en un celular conectado podría enviar datos falsos o un aviso falso de cambio de llaves. Para un negocio pequeño el riesgo es bajo; firmar cada mensaje con la llave del dueño lo cerraría y queda anotado para más adelante.
 - **Celulares conectados antes de esta versión:** al actualizarse crean sus llaves solos. El primer celular del dueño que se actualiza crea la llave del dueño; otro celular del dueño conectado antes debe conectarse de nuevo con una invitación de dueño para ver los costos (la lista de celulares lo indica).
 - **Firma para Google Play:** la versión de la tienda se firma con una llave de subida que no está en el repositorio: vive en los secretos de GitHub. Con Google Play App Signing, Google guarda la llave final de la app; si la de subida se pierde, Google permite cambiarla. Ver `docs/google-play.md`.
+
+## Modelo de cobro (décima ronda, 17 de diciembre de 2026)
+
+- **Cuándo:** se publica gratis y sin límites. Los planes se activan después de validar con negocios reales y de confirmar en la consola de Google Play que se puede recibir pagos desde Honduras.
+- **Planes:**
+  - Gratis: 1 negocio y hasta 2 vendedores con su propio celular, con todas las funciones.
+  - De pago: hasta 5 negocios y vendedores sin límite.
+  - El precio se decide con lo que digan los negocios de la prueba cerrada.
+- **Los primeros usuarios conservan lo que tengan:** lo creado antes de `INICIO_DE_PLANES` (negocios y vendedores activos) se conserva gratis para siempre; solo pagarían por agregar más. Se calcula con la fecha de creación que ya tiene cada registro: no hace falta guardar nada nuevo.
+- **Qué bloquea un límite:** solo agregar otro negocio o activar otro vendedor. Nunca vender, cerrar el día, ver las cuentas, exportar ni hacer la copia de seguridad. Volver a guardar un vendedor que ya estaba activo nunca se bloquea.
+- **Cómo se cobrará:** con suscripciones de Google Play (Google exige su sistema para vender funciones dentro de la app y se queda con el 15 %). Google le dice a la app del dueño que la suscripción está activa, y el plan viaja cifrado a los demás celulares, como las ventas. Sin cuentas ni correo, y el servidor puente no ve nada del negocio. La ayuda con la primera configuración es un servicio de persona a persona y se cobra fuera de la app.
+- **Hecho ahora:** las reglas en `src/dominio/planes.ts` (con pruebas) y la pantalla Más → Su plan, que explica que hoy es gratis, qué incluirá cada plan y qué se promete. `planActual()` devuelve siempre "gratis" hasta que exista el cobro.
+- **Falta para cobrar:**
+  - El cobro con Google Play Billing (un complemento de Capacitor).
+  - Guardar el plan del negocio y enviarlo a los demás celulares.
+  - El botón "Ampliar plan".
+  - Poner la fecha en `INICIO_DE_PLANES`.
+  - Las compras solo se pueden probar con la app subida al menos a una prueba cerrada.
