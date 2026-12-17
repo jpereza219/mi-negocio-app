@@ -1,0 +1,54 @@
+import 'fake-indexeddb/auto';
+import { describe, expect, it } from 'vitest';
+import { abrirBase } from './dexie/bd';
+import { RepositorioDexie } from './dexie/repositorioDexie';
+import { aplicarCatalogo, generarCatalogo, leerCatalogo, planDeCatalogo } from './catalogo';
+import { crearNegocio, guardarProducto, nuevoId } from './operaciones';
+import { idExistencia, type Producto } from '../dominio/tipos';
+
+describe('lista de productos en archivo', () => {
+  it('lee el archivo, avisa errores por fila y reconoce productos por código o nombre', () => {
+    const texto = [
+      '# instrucciones', 'Nombre;Código;Unidad;Precio;Inventario;Costo',
+      'Filtro de aceite;FA-100;unidad;150,00;10;1.000,00',
+      'Bujía;;unidad;L 80;;',
+      'Sin precio;;unidad;;;',
+      'Pastillas;PF-1;caja;200;;',
+      'Bujía;;unidad;90;;',
+      'Inventario sin costo;;unidad;50;3;',
+    ].join('\n');
+    const { filas, errores } = leerCatalogo(texto);
+    expect(filas.map((f) => [f.nombre, f.precio, f.inventario, f.costo])).toEqual([['Filtro de aceite', 15000, 10000, 100000], ['Bujía', 8000, 0, 0]]);
+    expect(errores).toHaveLength(4);
+    expect(errores[0]).toMatch(/^Fila 5:/);
+
+    const viejo = (nombre: string, precio: number, codigo?: string): Producto => ({
+      id: nuevoId(), negocioId: 'n', nombre, codigo, unidad: 'unidad', precio, umbralBajo: 0, presentaciones: [], activo: true, creadoEn: '',
+    });
+    const plan = planDeCatalogo(filas, [viejo('Filtro aceite Toyota', 14000, 'fa-100'), viejo('BUJIA', 8000)]);
+    expect(plan.nuevos).toHaveLength(0);
+    expect(plan.cambios.map((c) => c.fila.precio)).toEqual([15000]);
+    expect(plan.sinCambios).toBe(1);
+    expect(plan.inventarioIgnorado).toBe(1);
+  });
+
+  it('descargar y volver a cargar sin cambios no cambia nada; los nuevos entran con su inventario', async () => {
+    const repo = new RepositorioDexie(abrirBase(`catalogo-${Date.now()}`));
+    const { dueno, punto } = await crearNegocio(repo, { negocio: 'Repuestos', punto: 'Tienda', dueno: 'Ana', pin: '1234' });
+    const bujia: Producto = { id: nuevoId(), negocioId: dueno.negocioId, nombre: 'Bujía, "NGK"', unidad: 'unidad', precio: 8050, umbralBajo: 0, presentaciones: [], activo: true, creadoEn: '' };
+    await guardarProducto(repo, dueno, bujia);
+    const productos = await repo.listar('productos', { negocioId: dueno.negocioId });
+    const otraVez = leerCatalogo(generarCatalogo(productos));
+    expect(otraVez.errores).toEqual([]);
+    const igual = planDeCatalogo(otraVez.filas, productos);
+    expect([igual.nuevos.length, igual.cambios.length, igual.sinCambios]).toEqual([0, 0, 1]);
+
+    const { filas } = leerCatalogo('nombre,codigo,unidad,precio,inventario,costo\nCadena,CD-1,unidad,450,4,1200\nBujía NGK,,unidad,85,,');
+    await aplicarCatalogo(repo, dueno, planDeCatalogo(filas, productos), punto.id);
+    const despues = await repo.listar('productos', { negocioId: dueno.negocioId });
+    const cadena = despues.find((p) => p.nombre === 'Cadena')!;
+    expect(cadena.codigo).toBe('CD-1');
+    expect((await repo.obtener('existencias', idExistencia(punto.id, cadena.id)))?.cantidad).toBe(4000);
+    expect(despues).toHaveLength(3);
+  });
+});

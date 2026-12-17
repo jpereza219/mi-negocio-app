@@ -9,13 +9,15 @@ import { GIROS, UNIDADES, type Giro, type Presentacion, type Producto, type Punt
 import { useSesion } from '../../sesion/Sesion';
 import { t } from '../../textos/es';
 import {
-  Aviso, Boton, Campo, CampoFoto, CampoNumerico, CrearCodigo, Dialogo, ElementoLista, Etiqueta, ImagenAdjunta, Opciones, Pantalla, Selector, Tarjeta, Titulo,
+  Aviso, Boton, BotonArchivo, Campo, CampoFoto, CampoNumerico, Confirmacion, CrearCodigo, Dialogo, Fila, ElementoLista, Etiqueta, ImagenAdjunta, Opciones, Pantalla, Selector, Tarjeta, Titulo,
 } from '../componentes';
 import { cant, mensajeDeError, unidadPlural, unidadSingular } from '../formato';
 import { CargarEjemplo } from './Entrada';
 import { ICONO_GIRO } from '../giro';
 import { iconoDe } from '../iconoProducto';
 import { ICONOS_PRODUCTO, Icono } from '../componentes/Icono';
+import { aplicarCatalogo, generarCatalogo, leerCatalogo, planDeCatalogo, type PlanDeCatalogo } from '../../datos/catalogo';
+import { descargarArchivo } from '../exportar';
 
 /** Medidas conocidas ya llenas: 1 galón = 3.785 litros. Las demás quedan vacías. */
 const equivalenciaDe = (base: Unidad, u: Unidad): string => { const e = equivalenciaConocida(base, u); return e ? cantidadATexto(e) : ''; };
@@ -230,6 +232,7 @@ export function ConfigProductos() {
   return (
     <Pantalla titulo={t.config.productos} volver>
       <Boton icono="agregar" onClick={() => setEditar(nuevo())}>{t.config.nuevoProducto}</Boton>
+      {productos && <ListaEnArchivo productos={productos} />}
       {productos?.map((p) => (
         <ElementoLista key={p.id} icono={iconoDe(p, negocio.giro)} titulo={p.nombre} detalle={t.venta.precioPor(formatearMonto(p.precio), unidadSingular(p.unidad))}
           derecha={estado(p.activo)} onClick={() => setEditar(p)} />
@@ -237,6 +240,67 @@ export function ConfigProductos() {
       {editar && <EditarProducto producto={editar} esNuevo={!productos?.some((p) => p.id === editar.id)} onCerrar={() => setEditar(undefined)}
         onGuardar={(p) => guardarProducto(repo, usuario, p)} />}
     </Pantalla>
+  );
+}
+
+/** Descargar la lista de productos, cambiarla en una hoja de cálculo y volver a cargarla. */
+function ListaEnArchivo({ productos }: { productos: Producto[] }) {
+  const { negocio, usuario, puntos, punto } = useSesion();
+  const C = t.catalogo;
+  const [plan, setPlan] = useState<PlanDeCatalogo>();
+  const [errores, setErrores] = useState<string[]>([]);
+  const [destino, setDestino] = useState(punto?.id ?? puntos[0]?.id ?? '');
+  const [ocupado, setOcupado] = useState(false);
+  const [error, setError] = useState('');
+  const [listo, setListo] = useState('');
+  const cargar = async (archivo: File) => {
+    setListo(''); setError('');
+    const leido = leerCatalogo(await archivo.text());
+    setErrores(leido.errores);
+    if (leido.filas.length) setPlan(planDeCatalogo(leido.filas, productos));
+  };
+  const conInventario = plan?.nuevos.filter((f) => f.inventario > 0).length ?? 0;
+  const aplicar = async () => {
+    if (!plan) return;
+    setOcupado(true); setError('');
+    try {
+      await aplicarCatalogo(repo, usuario, plan, destino);
+      setListo(C.listo(plan.nuevos.length, plan.cambios.length)); setPlan(undefined);
+    } catch (e) { setError(mensajeDeError(e)); } finally { setOcupado(false); }
+  };
+  return (
+    <details className="rounded-xl border border-slate-300 bg-white dark:bg-slate-900 px-4 py-2">
+      <summary className="min-h-12 flex items-center font-semibold cursor-pointer">{C.titulo}</summary>
+      <div className="flex flex-col gap-3 pb-2">
+        <p className="text-slate-700">{C.ayuda}</p>
+        <Boton variante="secundario" icono="descargar" onClick={() => descargarArchivo(`${C.archivo}_${negocio.nombre.replace(/[^\p{L}\p{N}]+/gu, '-')}.csv`, generarCatalogo(productos))}>{C.descargar}</Boton>
+        <BotonArchivo variante="secundario" texto={C.cargar} accept=".csv,text/csv,text/plain,text/comma-separated-values" onArchivo={(f) => void cargar(f)} />
+        {listo && <Aviso tipo="exito">{listo}</Aviso>}
+        {errores.length > 0 && (
+          <Aviso tipo="alerta">
+            <p className="font-semibold">{C.conErrores(errores.length)}</p>
+            <ul className="list-disc pl-5">{errores.slice(0, 8).map((e) => <li key={e}>{e}</li>)}</ul>
+            {errores.length > 8 && <p>{C.masErrores(errores.length - 8)}</p>}
+          </Aviso>
+        )}
+      </div>
+      {plan && (
+        <Confirmacion titulo={C.revisar} textoConfirmar={C.aplicar} ocupado={ocupado} error={error} onConfirmar={() => void aplicar()} onCancelar={() => setPlan(undefined)}>
+          <Fila etiqueta={C.nuevos} valor={String(plan.nuevos.length)} />
+          <Fila etiqueta={C.cambian} valor={String(plan.cambios.length)} />
+          <Fila etiqueta={C.iguales} valor={String(plan.sinCambios)} />
+          {plan.cambios.slice(0, 5).map(({ producto, fila }) => (
+            <Fila key={producto.id} etiqueta={producto.nombre} valor={`${formatearMonto(producto.precio)} → ${formatearMonto(fila.precio)}`} />
+          ))}
+          {plan.cambios.length > 5 && <p className="py-1 text-slate-700">{C.yOtros(plan.cambios.length - 5)}</p>}
+          {plan.inventarioIgnorado > 0 && <p className="py-1 text-slate-700">{C.inventarioIgnorado(plan.inventarioIgnorado)}</p>}
+          {conInventario > 0 && puntos.length > 1 && (
+            <Selector etiqueta={C.dondeInventario(conInventario)} valor={destino} onCambio={setDestino} opciones={puntos.map((p) => ({ valor: p.id, texto: p.nombre }))} />
+          )}
+          {plan.nuevos.length + plan.cambios.length === 0 && <p className="py-2 font-medium">{C.nadaQueCambiar}</p>}
+        </Confirmacion>
+      )}
+    </details>
   );
 }
 
