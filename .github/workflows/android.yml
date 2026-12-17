@@ -19,12 +19,12 @@ jobs:
     env:
       TIENE_FIRMA: ${{ secrets.FIRMA_LLAVE != '' }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 21
@@ -48,7 +48,7 @@ jobs:
           # Si el servidor de piezas rechaza por exceso de peticiones, espera y reintenta.
           for intento in 1 2 3; do ./gradlew assembleDebug --no-daemon && break; [ $intento = 3 ] && exit 1; sleep 60; done
           cp app/build/outputs/apk/debug/app-debug.apk ../mi-negocio.apk
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: mi-negocio-apk
           path: mi-negocio.apk
@@ -69,7 +69,11 @@ jobs:
           for intento in 1 2 3; do ./gradlew bundleRelease --no-daemon && break; [ $intento = 3 ] && exit 1; sleep 60; done
           cp app/build/outputs/bundle/release/app-release.aab ../caja-clara-${{ github.run_number }}.aab
           rm -f "$RUNNER_TEMP/subida.jks"
-      - uses: actions/upload-artifact@v4
+          # Muestra la huella de la firma en los avisos de la construcción, para comprobar que es la llave de subida.
+          huella=$(keytool -printcert -jarfile ../caja-clara-${{ github.run_number }}.aab | grep -m1 'SHA256:' | sed 's/.*SHA256: *//')
+          [ -n "$huella" ] || { echo "::error::El paquete no está firmado"; exit 1; }
+          echo "::notice title=Firma del paquete para Google Play::SHA256 $huella"
+      - uses: actions/upload-artifact@v5
         if: ${{ steps.aab.outcome == 'success' }}
         with:
           name: caja-clara-google-play
