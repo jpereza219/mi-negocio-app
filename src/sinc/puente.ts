@@ -8,7 +8,7 @@ export class PuenteHttp implements Puente {
   private async pedir(ruta: string, cuerpo?: string) {
     let r: Response;
     try {
-      r = await fetch(`${this.url.replace(/\/$/, '')}${ruta}`, cuerpo === undefined ? {} : { method: 'POST', body: cuerpo, headers: { 'content-type': 'text/plain' } });
+      r = await fetch(`${this.url.replace(/\/$/, '')}${ruta}`, { signal: AbortSignal.timeout(60_000), ...(cuerpo === undefined ? {} : { method: 'POST', body: cuerpo, headers: { 'content-type': 'text/plain' } }) });
     } catch { throw new ErrorDeSinc('sinConexion'); }
     if (!r.ok) throw new ErrorDeSinc('servidor');
     return r.json();

@@ -51,7 +51,7 @@ export function separarCsv(texto: string): { filas: string[][]; separador: strin
 /** "1.250,50", "1,250.50", "L 32" → texto con punto decimal. En dinero, "1,250" son mil doscientos cincuenta. */
 export function numero(texto: string, dinero = false): string {
   let s = texto.replace(/[Ll$\s]/g, '');
-  if (dinero && /^\d{1,3}(,\d{3})+$/.test(s)) return s.replace(/,/g, '');
+  if (dinero && /^[1-9]\d{0,2}(,\d{3})+$/.test(s)) return s.replace(/,/g, '');
   if (s.includes(',') && s.includes('.')) s = s.lastIndexOf(',') > s.lastIndexOf('.') ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
   else if (s.includes(',')) s = s.replace(',', '.');
   return s;

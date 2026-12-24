@@ -221,6 +221,7 @@ export const t = {
     diaCerradoListo: 'Día cerrado',
     hastaManana: '¡Buen trabajo! Hasta mañana.',
     quedaAnotado: 'Queda anotado que faltó dinero. Hasta mañana.',
+    faltaCosto: 'Falta escribir cuánto costó una compra',
     faltaCerrar: (dia: string) => `Falta cerrar el día ${dia}`,
     cierraDia: (dia: string) => `Está cerrando el día ${dia}.`,
 
@@ -466,6 +467,8 @@ export const t = {
   },
 
   compras: {
+    escribirCosto: 'Escribir cuánto costó',
+    sinCostoAyuda: 'Esta compra volvió desde el celular de un vendedor, sin lo que costó. Escríbalo para calcular bien su ganancia.',
     titulo: 'Compras',
     nueva: 'Registrar compra',
     puntoRecibe: 'Punto que recibe',

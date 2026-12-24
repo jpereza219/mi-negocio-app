@@ -98,3 +98,20 @@ export async function ajustarInventario(
   await repo.guardar({ ajustes: [ajuste], existencias: [{ ...existencia, cantidad: existencia.cantidad + d.cantidad }] });
   return ajuste;
 }
+
+/**
+ * Escribe lo que costó una compra que llegó sin ese dato (volvió desde el celular de un vendedor, que nunca lo recibe).
+ * Con eso se completan las ganancias que estaban estimadas. Solo dueño.
+ */
+export async function ponerCostoDeCompra(
+  repo: Repositorio & { completarCostos(negocioId: Id): Promise<number> }, usuario: Usuario, compraId: Id, costoTotal: Centavos,
+): Promise<void> {
+  exigirDueno(usuario);
+  if (!(costoTotal > 0)) throw new ErrorDeNegocio('montoInvalido');
+  const compra = await repo.obtener('compras', compraId);
+  if (!compra?.sinCosto) throw new ErrorDeNegocio('noEncontrado');
+  const { sinCosto: _, ...resto } = compra;
+  const costoAntes = (await existenciaDe(repo, compra.negocioId, compra.puntoId, compra.productoId)).costo;
+  await repo.guardar({ compras: [{ ...resto, costoTotal, costoAntes, costoDespues: costoTrasCompra(compra.inventarioAntes, costoAntes, compra.cantidad, costoTotal) }] });
+  await repo.completarCostos(compra.negocioId);
+}

@@ -59,6 +59,10 @@ describe('lista de productos en archivo', () => {
     expect(filas[0].precio).toBe(125000);
     const f1: Producto = { id: '1', negocioId: 'n', nombre: 'Filtro de aceite', codigo: 'F1', unidad: 'unidad', precio: 15000, umbralBajo: 0, presentaciones: [], activo: true, creadoEn: '' };
     expect(planDeCatalogo(filas, [f1])).toMatchObject({ nuevos: [{ codigo: 'F2' }], cambios: [] });
+    // Excel le quitó el cero al código: es el mismo producto.
+    const excel = leerCatalogo('nombre;codigo;unidad;precio\nFiltro de aceite;750100;unidad;160').filas;
+    expect(planDeCatalogo(excel, [{ ...f1, codigo: '0750100' }])).toMatchObject({ nuevos: [], cambios: [{ fila: { precio: 16000 } }] });
+    expect(planDeCatalogo(excel, [{ ...f1, codigo: '0750100', precio: 16000 }]).sinCambios).toBe(1);
   });
 
   it('un texto que parece fórmula no se ejecuta en la hoja de cálculo', () => {

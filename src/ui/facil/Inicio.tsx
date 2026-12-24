@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { cierreDe, diaSinCerrar, prepararCierre, repo, useConsulta } from '../../datos';
+import { almacen, cierreDe, diaSinCerrar, prepararCierre, repo, useConsulta } from '../../datos';
 import { clientesConSaldo } from '../../dominio/credito';
 import { formatearMonto } from '../../dominio/dinero';
 import { corregirVentas } from '../../dominio/ganancia';
@@ -25,7 +25,9 @@ export function Inicio() {
     const todo = { negocioId: negocio.id };
     const meDeben = esDueno
       ? clientesConSaldo(corregirVentas(await repo.listar('ventas', todo), await repo.listar('ajustes', todo)), await repo.listar('abonos', todo)).reduce((s, c) => s + c.saldo, 0) : 0;
-    return { caja, cierre, meDeben, sinCerrar: await diaSinCerrar(repo, negocio.id, punto.id, dia) };
+    // Una compra volvió desde el celular de un vendedor sin su costo (ver ponerCostoDeCompra).
+    const faltaCosto = esDueno && !!(await almacen.leerSinc(negocio.id))?.llaveDueno && (await repo.listar('compras', todo)).some((c) => c.sinCosto);
+    return { faltaCosto, caja, cierre, meDeben, sinCerrar: await diaSinCerrar(repo, negocio.id, punto.id, dia) };
   }, [negocio.id, punto?.id, punto?.fondoInicial, dia, esDueno]);
 
   const nombre = usuario.nombre.trim().split(/\s+/)[0];
@@ -50,6 +52,12 @@ export function Inicio() {
       </section>
       {cierre && <Aviso tipo="exito">{F.diaCerrado}</Aviso>}
 
+      {datos.faltaCosto && (
+        <button type="button" onClick={() => navegar('/compras')}
+          className="relieve min-h-14 px-4 py-2 rounded-2xl border-2 border-red-700 bg-red-50 text-red-900 flex items-center gap-3 text-left font-bold">
+          <Icono nombre="alerta" className="size-7" />{F.faltaCosto}
+        </button>
+      )}
       {datos.sinCerrar && (
         <button type="button" onClick={() => navegar(`/cerrar?dia=${datos.sinCerrar}`)}
           className="relieve min-h-14 px-4 py-2 rounded-2xl border-2 border-red-700 bg-red-50 text-red-900 flex items-center gap-3 text-left font-bold">

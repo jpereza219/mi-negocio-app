@@ -96,21 +96,23 @@ export class RepositorioDexie implements Repositorio, AlmacenDeSinc {
         const [locales, versiones] = await Promise.all([this.bd.table(n).bulkGet(ids), this.bd.versiones.bulkGet(ids.map((id) => clave(n, id)))]);
         // Entra lo que no existe aquí o lo que cambió después que la copia de este celular.
         // La copia con costos reemplaza a la copia sin costos del mismo cambio (llegan por buzones distintos).
-        const conCosto = (x: { r: unknown }, i: number) => !!(locales[i] as { sinCosto?: boolean } | undefined)?.sinCosto && !(x.r as { sinCosto?: boolean }).sinCosto;
-        let nuevos: { r: { id: string }; t: number }[] = entrantes.filter((x, i) => !locales[i] || x.t > (versiones[i]?.t ?? 0) || (x.t === versiones[i]?.t && conCosto(x, i)));
+        const conCosto = (x: { r: unknown }, i: number) => (!!(locales[i] as { sinCosto?: boolean } | undefined)?.sinCosto || !!versiones[i]?.sinCosto) && !(x.r as { sinCosto?: boolean }).sinCosto;
+        let nuevos: { r: { id: string }; t: number; sinCosto?: boolean }[] = entrantes.filter((x, i) => !locales[i] || x.t > (versiones[i]?.t ?? 0) || (x.t === versiones[i]?.t && conCosto(x, i)));
         if (n === 'ventas') {
           // Una venta anulada en cualquier celular queda anulada en todos, sin importar qué cambio llegó después.
           // Y el costo ya conocido no se pierde al recibir la copia sin costo.
           const elegidas = new Set(nuevos.map((x) => x.r.id));
-          nuevos = entrantes.flatMap((x, i) => {
-            const local = locales[i] as Venta | undefined, llega = x.r as Venta;
+          nuevos = (entrantes as typeof nuevos).flatMap((x, i): typeof nuevos => {
+            const local = locales[i] as Venta | undefined, llega = x.r as unknown as Venta;
             if (!local) return [x];
             const base = elegidas.has(llega.id) ? llega : llega.anulada && !local.anulada ? local : undefined;
             if (!base) return [];
             const r: Venta = { ...base, anulada: local.anulada ?? llega.anulada };
-            if (r.sinCosto && !local.sinCosto) { r.costo = local.costo; delete r.sinCosto; }
+            // El costo de aquí se conserva, pero si llega el que puso el otro celular en ese mismo cambio, queda aquel: así todos terminan iguales.
+            const conservado = !!r.sinCosto && !local.sinCosto;
+            if (conservado) { r.costo = local.costo; delete r.sinCosto; }
             if (!r.anulada) delete r.anulada;
-            return [{ r, t: Math.max(x.t, versiones[i]?.t ?? 0) }];
+            return [{ r, t: Math.max(x.t, versiones[i]?.t ?? 0), sinCosto: conservado || undefined }];
           });
         }
         if (!nuevos.length) continue;
@@ -131,7 +133,7 @@ export class RepositorioDexie implements Repositorio, AlmacenDeSinc {
           });
         }
         await this.bd.table(n).bulkPut(nuevos.map((x) => x.r));
-        await this.bd.versiones.bulkPut(nuevos.map((x) => ({ clave: clave(n, x.r.id), negocioId, t: x.t })));
+        await this.bd.versiones.bulkPut(nuevos.map((x) => ({ clave: clave(n, x.r.id), negocioId, t: x.t, ...(x.sinCosto ? { sinCosto: true } : {}) })));
         cambiados += nuevos.length;
       }
       if (cambiados && nombres.some((n) => MOVIMIENTOS.includes(n))) {
@@ -159,12 +161,17 @@ export class RepositorioDexie implements Repositorio, AlmacenDeSinc {
       this.bd.ajustes.where('negocioId').equals(negocioId).toArray(), this.bd.productos.where('negocioId').equals(negocioId).toArray(),
     ]);
     const pendientes = ventas.filter((v) => v.sinCosto);
-    // Solo con todas las compras completas: si falta el costo de una, se espera a recibirlo.
-    if (!pendientes.length || compras.some((c) => c.sinCosto)) return 0;
-    const costos = costosDeVentas(compras, ventas, ajustes, new Set(productos.filter((p) => p.servicio).map((p) => p.id)));
+    const servicios = new Set(productos.filter((p) => p.servicio).map((p) => p.id));
+    const costos = costosDeVentas(compras, ventas, ajustes, servicios);
+    if (compras.some((c) => c.sinCosto)) {
+      // Falta el costo de una compra: aquí se usa el costo estimado y la venta sigue pendiente hasta saber el de verdad.
+      const estimadas = pendientes.filter((v) => v.costo !== (costos.get(v.id) ?? 0)).map((v) => ({ ...v, costo: costos.get(v.id) ?? 0 }));
+      if (estimadas.length) await this.bd.ventas.bulkPut(estimadas);
+      return 0;
+    }
+    await this.bd.existencias.bulkPut(recalcularExistencias(negocioId, compras, ventas, ajustes, servicios));
+    if (!pendientes.length) return 0;
     await this.guardar({ ventas: pendientes.map(({ sinCosto: _, ...v }) => ({ ...v, costo: costos.get(v.id) ?? 0 })) });
-    const existencias = recalcularExistencias(negocioId, compras, ventas, ajustes, new Set(productos.filter((p) => p.servicio).map((p) => p.id)));
-    await this.bd.existencias.bulkPut(existencias);
     return pendientes.length;
   }
 

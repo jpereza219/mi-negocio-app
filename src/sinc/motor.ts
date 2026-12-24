@@ -126,15 +126,28 @@ async function prepararLlaves(almacen: AlmacenDeSinc, puente: Puente, e: EstadoS
   if (!listo.usuarioId && !listo.llaveDueno && !hayDueno) {
     listo.llaveDueno = nuevaLlave(); listo.canalDueno = await canalDe(listo.llaveDueno); listo.cursorDueno = 0;
   }
+  listo.falta = listo.llaveDueno ? ['registro', 'copia'] : ['registro'];
   await almacen.guardarSinc(listo);
-  await registrarDispositivo(almacen, puente, listo);
-  if (listo.llaveDueno) await subirCopia(almacen, puente, listo);
-  return listo;
+  return completar(almacen, puente, listo);
 }
 
 /** Sube una copia completa del negocio. Sirve 7 días: con ella se conecta un celular nuevo o se pone al día uno atrasado. */
 export async function subirCopia(almacen: AlmacenDeSinc, puente: Puente, e: EstadoSinc) {
   await enviarRegistros(puente, e, 'copia', await almacen.todo(e.negocioId));
+}
+
+/** Hace lo que quedó pendiente en `falta`, en orden, y lo va quitando de la lista a medida que se logra. */
+async function completar(almacen: AlmacenDeSinc, puente: Puente, e: EstadoSinc): Promise<EstadoSinc> {
+  let estado = e;
+  while (estado.falta?.length) {
+    const [paso, ...resto] = estado.falta;
+    if (paso === 'registro') await registrarDispositivo(almacen, puente, estado);
+    else if (paso === 'copia') await subirCopia(almacen, puente, estado);
+    else await puente.enviar(estado.canal, await cifrar(estado.llave, { v: 1, de: estado.dispositivo, tipo: 'pedirCopia' } satisfies Mensaje));
+    estado = { ...estado, falta: resto.length ? resto : undefined };
+    await almacen.guardarSinc(estado);
+  }
+  return estado;
 }
 
 /** El dueño activa la conexión: se crea la llave en este celular y se sube la primera copia. Devuelve el código de invitación. */
@@ -232,26 +245,30 @@ export async function unirse(almacen: AlmacenDeSinc, puente: Puente, codigo: str
   if (usuarioId && habia && !previo?.usuarioId) throw new ErrorDeSinc('yaEsDueno');
   if (previo && !previo.desconectado && previo.llave === llave) { // Este celular ya estaba conectado a ese negocio.
     if (llaveDueno && !previo.llaveDueno) { // Pasa a ser un celular del dueño: recibe también los costos.
-      const dueno: EstadoSinc = { ...previo, usuarioId: undefined, llaveDueno, canalDueno: e.canalDueno, cursorDueno: 0 };
+      const dueno: EstadoSinc = { ...previo, usuarioId: undefined, llaveDueno, canalDueno: e.canalDueno, cursorDueno: 0, falta: ['registro', ...(previo.falta ?? []).filter((x) => x !== 'registro')] };
       await almacen.guardarSinc(dueno);
-      await registrarDispositivo(almacen, puente, dueno);
-    } else if (previo.usuarioId !== usuarioId) await almacen.guardarSinc({ ...previo, usuarioId });
+      await completar(almacen, puente, dueno);
+    } else {
+      const mismo = { ...previo, usuarioId };
+      if (previo.usuarioId !== usuarioId) await almacen.guardarSinc(mismo);
+      await completar(almacen, puente, mismo);
+    }
     return visto.negocio;
   }
-  await almacen.guardarSinc({ ...e, negocioId });
+  // Se anota antes de empezar: si se corta el internet a la mitad, lo que falte se hace después.
+  // Copia: este celular ya tenía datos del negocio (por ejemplo, ventas que el dueño perdió con su celular) y los comparte.
+  // Pedir copia: la invitación se usó cuando la copia completa ya se borró del servidor.
+  const falta: EstadoSinc['falta'] = ['registro', ...(habia ? ['copia' as const] : []), ...(visto.copias ? [] : ['pedirCopia' as const])];
+  await almacen.guardarSinc({ ...e, negocioId, falta });
   const { cursor, cursorDueno, llaves } = await recibir(almacen, puente, { ...e, negocioId }, negocioId);
   if (llaves) { // El dueño cambió las llaves mientras este celular se unía: la invitación ya no sirve. Lo que ya había aquí no se toca.
     if (previo) await almacen.guardarSinc(previo);
     else if (!habia) await almacen.borrarNegocio(negocioId);
     throw new ErrorDeSinc('codigoInvalido');
   }
-  const listo: EstadoSinc = { ...e, negocioId, cursor, cursorDueno, ultimaVez: new Date().toISOString() };
+  const listo: EstadoSinc = { ...e, negocioId, cursor, cursorDueno, falta, ultimaVez: new Date().toISOString() };
   await almacen.guardarSinc(listo);
-  await registrarDispositivo(almacen, puente, listo);
-  // Este celular ya tenía datos del negocio (por ejemplo, ventas que el dueño perdió con su celular): los comparte.
-  if (habia) await subirCopia(almacen, puente, listo);
-  // Invitación usada cuando la copia completa ya se borró del servidor: se pide otra a los demás.
-  if (!visto.copias) await puente.enviar(listo.canal, await cifrar(listo.llave, { v: 1, de: listo.dispositivo, tipo: 'pedirCopia' } satisfies Mensaje));
+  await completar(almacen, puente, listo);
   return visto.negocio;
 }
 
@@ -299,15 +316,16 @@ export async function sincronizar(almacen: AlmacenDeSinc, puente: Puente, negoci
       const nuevo: EstadoSinc = {
         ...e, llave: llaves.llave, canal: await canalDe(llaves.llave), cursor: 0,
         llaveDueno: llaves.llaveDueno, canalDueno: llaves.llaveDueno ? await canalDe(llaves.llaveDueno) : undefined, cursorDueno: 0,
+        // Lo que este celular envió al buzón viejo después del cambio ya nadie lo lee: sube su copia al buzón nuevo.
+        falta: ['registro', 'copia'],
       };
       await almacen.guardarSinc(nuevo);
-      await registrarDispositivo(almacen, puente, nuevo);
-      // Lo que este celular envió al buzón viejo después del cambio ya nadie lo lee: sube su copia al buzón nuevo.
-      await subirCopia(almacen, puente, nuevo);
+      await completar(almacen, puente, nuevo);
       const siguiente = await sincronizar(almacen, puente, negocioId, ahora);
       return { enviados: pendientes.length + siguiente.enviados, recibidos: cambiados + siguiente.recibidos, quitado: siguiente.quitado };
     }
     e = await prepararLlaves(almacen, puente, e);
+    e = await completar(almacen, puente, e);
     e = await repetirAvisos(puente, e, ahora);
     if (e.llaveDueno) await almacen.completarCostos(negocioId);
     if (atrasado) {
@@ -374,10 +392,9 @@ export async function quitarAcceso(almacen: AlmacenDeSinc, puente: Puente, negoc
   const aviso: Mensaje = { v: 1, de: e.dispositivo, tipo: 'llaves', pub: e.publica, llaves, quitados: [dispositivoId] };
   await puente.enviar(e.canal, await cifrar(e.llave, aviso));
   const anteriores = [...(e.anteriores ?? []), { llave: e.llave, canal: e.canal, aviso, enviado: ahora.toISOString() }].slice(-MAX_ANTERIORES);
-  const nuevo: EstadoSinc = { ...e, llave, canal: await canalDe(llave), cursor: 0, llaveDueno, canalDueno: await canalDe(llaveDueno), cursorDueno: 0, anteriores };
+  const nuevo: EstadoSinc = { ...e, llave, canal: await canalDe(llave), cursor: 0, llaveDueno, canalDueno: await canalDe(llaveDueno), cursorDueno: 0, anteriores, falta: ['registro', 'copia'] };
   await almacen.guardarSinc(nuevo);
-  await registrarDispositivo(almacen, puente, nuevo);
-  await subirCopia(almacen, puente, nuevo);
+  await completar(almacen, puente, nuevo);
 }
 
 /** Código de invitación: la llave del negocio y, para un celular del dueño, su llave; para un vendedor, quién es. */

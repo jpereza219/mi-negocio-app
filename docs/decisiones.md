@@ -216,6 +216,5 @@ Al explicarle la app a una persona se vio que todavía costaba. Se separó lo de
 - Otros: doble toque al guardar, copia marcada como hecha sin guardarla, fechas de un día después por la noche, "1,250" leído como 1.25 al importar, productos con el mismo nombre y distinto código, fotos muy pesadas y textos que Excel tomaría como fórmula.
 - El servidor puente limita cada conexión a 300 peticiones por minuto.
 
-### Límite conocido
-
-- Si el dueño pierde su celular y recupera una copia vieja, las compras hechas después de esa copia vuelven desde los celulares de los vendedores sin su costo (el vendedor nunca lo recibe). Mientras falte ese costo, la ganancia de las ventas nuevas de vendedores no se calcula bien. La copia semanal o un segundo celular del dueño lo evitan.
+- Compras que vuelven sin costo: si el dueño recupera una copia vieja, las compras posteriores regresan desde los celulares de los vendedores sin lo que costaron. La app lo avisa en el inicio y deja escribirlo; mientras tanto usa el costo que ya tenía el producto como estimación.
+- Un código corregido en el archivo de productos entra como producto nuevo, porque no se puede distinguir de otro producto con el mismo nombre. Se ve en el resumen antes de guardar. Los ceros que Excel quita del principio sí se reconocen.

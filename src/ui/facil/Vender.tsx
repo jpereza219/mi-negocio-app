@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { anularVenta, cierreDe, registrarVentas, repo, useConsulta } from '../../datos';
 import { cantidadATexto, formatearNumero } from '../../dominio/cantidades';
@@ -50,6 +50,10 @@ export function Vender() {
   const [unidad, setUnidad] = useState<Unidad>();
   const [modo, setModo] = useState<'cantidad' | 'monto'>('cantidad');
   const [texto, setTexto] = useState('');
+  // La línea que se acaba de contestar: al volver atrás para corregirla, se cambia en vez de anotarse otra vez.
+  const editando = useRef<string>(undefined);
+  // Al volver, el número anterior sigue a la vista y la primera tecla lo reemplaza.
+  const [fresco, setFresco] = useState(false);
   const [lineas, setLineas] = useState<Linea[]>([]);
   const [buscar, setBuscar] = useState('');
   const [todos, setTodos] = useState(false);
@@ -74,10 +78,11 @@ export function Vender() {
   if (!datos.productos.length) return <Pantalla titulo={t.venta.titulo} volver><Aviso tipo="info">{t.venta.sinProductos}</Aviso></Pantalla>;
   if (datos.cerrado) return <Pantalla titulo={t.venta.titulo} volver><Aviso tipo="info">{t.venta.diaCerrado}</Aviso></Pantalla>;
 
-  const enLista = (id: string) => lineas.filter((l) => l.producto.id === id).reduce((s, l) => s + l.cantidad, 0);
+  const otras = lineas.filter((l) => l.clave !== editando.current);
+  const enLista = (id: string) => otras.filter((l) => l.producto.id === id).reduce((s, l) => s + l.cantidad, 0);
   const queda = (p: Producto) => (datos.existencias.find((e) => e.id === idExistencia(punto.id, p.id))?.cantidad ?? 0) - enLista(p.id);
   const totalLista = lineas.reduce((s, l) => s + l.total, 0);
-  const vaciar = () => { setProductoId(undefined); setUnidad(undefined); setModo('cantidad'); setTexto(''); setBuscar(''); setTodos(false); setError(''); };
+  const vaciar = () => { setProductoId(undefined); setUnidad(undefined); setModo('cantidad'); setTexto(''); setFresco(false); setBuscar(''); setTodos(false); setError(''); };
 
   // ——— 1. ¿Qué vendió? ———
   if (paso === 1 && !unico) {
@@ -85,8 +90,8 @@ export function Vender() {
     const b = normal(buscar);
     const mostrados = datos.productos.filter((p) => !b || normal(p.nombre).includes(b) || (p.codigo && normal(p.codigo).includes(b))).slice(0, b || todos ? 60 : 8);
     return (
-      <Pregunta paso={1} pasos={3} pregunta={lineas.length ? F.queMas : F.queVendio}
-        pie={lineas.length > 0 && <Boton variante="secundario" onClick={() => ir(3)}>{F.yaNoMas}</Boton>}>
+      <Pregunta paso={1} pasos={3} pregunta={otras.length ? F.queMas : F.queVendio}
+        pie={otras.length > 0 && <Boton variante="secundario" onClick={() => ir(3)}>{F.yaNoMas}</Boton>}>
         {muchos && <Campo etiquetaOculta etiqueta={t.venta.buscarProducto} valor={buscar} onCambio={setBuscar} maximo={40} />}
         {mostrados.length === 0 && <p className="text-slate-700">{t.venta.sinResultados}</p>}
         <div className="grid grid-cols-2 gap-3" role="group" aria-label={t.comun.producto}>
@@ -112,8 +117,10 @@ export function Vender() {
       if (x.cantidad <= 0 || x.total <= 0) return setError(modo === 'monto' ? t.errores.montoInvalido : t.errores.cantidadInvalida);
       if (!producto.servicio && !haySuficiente(disponible, x.cantidad)) { setTexto(valor); return setError(t.venta.noAlcanza(hay)); }
       setError('');
-      setLineas((xs) => [...xs, { clave: crypto.randomUUID(), producto, unidad: x.unidadVenta, escrito: x.cantidadEnUnidad, cantidad: x.cantidad, total: x.total }]);
-      setTexto('');
+      const clave = editando.current ??= crypto.randomUUID();
+      const linea: Linea = { clave, producto, unidad: x.unidadVenta, escrito: x.cantidadEnUnidad, cantidad: x.cantidad, total: x.total };
+      setLineas((xs) => (xs.some((y) => y.clave === clave) ? xs.map((y) => (y.clave === clave ? linea : y)) : [...xs, linea]));
+      setTexto(valor); setFresco(true);
       ir(3);
     };
     const unidades = [
@@ -132,7 +139,7 @@ export function Vender() {
         )}
         {error && <Aviso tipo="error">{error}</Aviso>}
         <ValoresRapidos etiqueta={l.modoReal === 'monto' ? t.venta.montosRapidos : t.venta.cantidadesRapidas(unidadPlural(l.unidadVenta))} valores={rapidos} onElegir={agregar} />
-        <Cuanto valor={texto} onCambio={(v) => { setTexto(v); setError(''); }} decimales={l.modoReal === 'monto' ? 2 : l.conMonto ? 3 : 0} vacio={texto === ''}
+        <Cuanto valor={texto} onCambio={(v) => { setTexto(!fresco ? v : v.length > texto.length ? v.slice(texto.length) : ''); setFresco(false); setError(''); }} decimales={l.modoReal === 'monto' ? 2 : l.conMonto ? 3 : 0} vacio={texto === ''}
           mostrado={l.modoReal === 'monto' ? formatearMonto(l.escrito ?? 0) : cant(l.escrito ?? 0, l.unidadVenta)}
           detalle={l.modoReal === 'monto' && l.cantidad > 0 ? cant(l.cantidadEnUnidad, l.unidadVenta) : undefined} />
       </Pregunta>
@@ -154,7 +161,7 @@ export function Vender() {
         recibo: textoDeRecibo({ negocio: negocio.nombre, ahora: new Date(), formaPago, cliente: cliente?.nombre,
           lineas: lineas.map((l) => ({ producto: l.producto.nombre, cantidad: cant(l.escrito, l.unidad), total: l.total })) }),
       });
-      setLineas([]); setFormaPago('efectivo'); setMasFormas(false); setCliente(undefined); vaciar();
+      editando.current = undefined; setLineas([]); setFormaPago('efectivo'); setMasFormas(false); setCliente(undefined); vaciar();
     } catch (e) { setError(mensajeDeError(e)); } finally { setOcupado(false); }
   };
   const elegirForma = (f: FormaPago) => { setFormaPago(f); setError(''); if (f === 'credito') { if (!cliente) setDialogo('cliente'); } else setCliente(undefined); };
@@ -186,7 +193,7 @@ export function Vender() {
       </div>
       {!masFormas && <Boton variante="plano" onClick={() => setMasFormas(true)}>{F.otraForma}</Boton>}
       {formaPago === 'transferencia' && <Boton variante="secundario" icono="qr" onClick={() => setDialogo('datos')}>{t.venta.mostrarDatos}</Boton>}
-      {datos.productos.length > 1 && <Boton variante="secundario" icono="agregar" onClick={() => { vaciar(); ir(1); }}>{F.agregarOtro}</Boton>}
+      {datos.productos.length > 1 && <Boton variante="secundario" icono="agregar" onClick={() => { editando.current = undefined; vaciar(); ir(1); }}>{F.agregarOtro}</Boton>}
       {dialogo === 'cliente' && (
         <ElegirCliente clientes={datos.clientes} obligatorio onElegir={(c) => { setCliente(c); setDialogo(undefined); }}
           onCerrar={() => { setDialogo(undefined); if (!cliente) setFormaPago('efectivo'); }} />

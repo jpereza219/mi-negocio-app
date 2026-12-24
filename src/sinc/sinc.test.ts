@@ -4,12 +4,12 @@ import { abrirBase } from '../datos/dexie/bd';
 import { RepositorioDexie } from '../datos/dexie/repositorioDexie';
 import { cargarEjemplo } from '../datos/ejemplo';
 import {
-  ajustarInventario, anularVenta, crearNegocioCompleto, guardarProducto, registrarCompra, registrarVenta,
+  ajustarInventario, anularVenta, ponerCostoDeCompra, crearNegocioCompleto, guardarProducto, registrarCompra, registrarVenta,
 } from '../datos/operaciones';
 import { recalcularExistencias } from '../dominio/existencias';
 import type { Negocio, Producto, Punto, Usuario } from '../dominio/tipos';
 import { canalDe, cifrar, descifrar, llaveEntre, llaveValida, nuevaLlave, nuevoParDeLlaves } from './cifrado';
-import { activar, codigoDe, codigoDeInvitacion, esDelDueno, llaveDuenoDe, quitarAcceso, sincronizar, unirse, usuarioDe } from './motor';
+import { activar, ErrorDeSinc, codigoDe, codigoDeInvitacion, esDelDueno, llaveDuenoDe, quitarAcceso, sincronizar, unirse, usuarioDe } from './motor';
 import { PuenteEnMemoria } from './puente';
 
 let n = 0;
@@ -395,6 +395,67 @@ describe('nada se pierde al conectar, quitar accesos o cambiar de celular', () =
     await unirse(maria, puente, codigoDeInvitacion(await estado(nuevoDueno), usuarioVendedor.id));
     await sincronizar(nuevoDueno, puente, negocio.id);
     expect(await nuevoDueno.obtener('ventas', venta.id)).toMatchObject({ total: venta.total });
+  });
+
+  /** Puente que falla en los envíos indicados (contando desde 1). */
+  const conCortes = (cortes: number[]) => { let n = 0; return {
+    enviar: async (c: string, d: string) => { if (cortes.includes(++n)) throw new ErrorDeSinc('sinConexion'); await puente.enviar(c, d); },
+    recibir: puente.recibir.bind(puente),
+  }; };
+
+  it.each([1, 2])('si el internet se corta al conectarse (envío %i), lo que faltó se comparte después', async (corte) => {
+    const maria = await conVendedor(), nuevoDueno = celular();
+    await nuevoDueno.aplicar(negocio.id, await dueno.todo(negocio.id));
+    const venta = await vender(maria, usuarioVendedor, 4);
+    await sincronizar(maria, puente, negocio.id);
+    await activar(nuevoDueno, puente, negocio.id);
+    const codigoNuevo = codigoDeInvitacion(await estado(nuevoDueno), usuarioVendedor.id);
+    await expect(unirse(maria, conCortes([corte]), codigoNuevo)).rejects.toMatchObject({ clave: 'sinConexion' });
+    await unirse(maria, puente, codigoNuevo);
+    await sincronizar(nuevoDueno, puente, negocio.id);
+    expect(await nuevoDueno.obtener('ventas', venta.id)).toBeTruthy();
+    expect(await nuevoDueno.obtener('dispositivos', await dispositivoDe(maria))).toBeTruthy();
+    expect((await estado(maria)).falta).toBeUndefined();
+  });
+
+  it('un celular que pasa a ser del dueño lo sigue siendo aunque el internet se corte al conectarlo', async () => {
+    const maria = await conVendedor(), sale = await conVendedor();
+    const invitacion = codigoDeInvitacion(await estado(dueno));
+    await expect(unirse(maria, conCortes([1]), invitacion)).rejects.toBeTruthy();
+    await sincronizar(maria, puente, negocio.id);
+    await quitarAcceso(dueno, puente, negocio.id, await dispositivoDe(sale), usuarioDueno.id);
+    await sincronizar(maria, puente, negocio.id);
+    expect((await estado(maria)).llaveDueno).toBe((await estado(dueno)).llaveDueno);
+  });
+
+  it('una compra que vuelve sin costo no pone en cero el de las ventas, y el dueño lo puede escribir', async () => {
+    const maria = await conVendedor(), nuevoDueno = celular();
+    await nuevoDueno.aplicar(negocio.id, await dueno.todo(negocio.id)); // Copia vieja: aún no tiene la compra.
+    const compra = await registrarCompra(dueno, usuarioDueno, { puntoId: punto.id, productoId: gasolina.id, cantidad: 200000, costoTotal: 700000 });
+    await sincronizar(dueno, puente, negocio.id);
+    await sincronizar(maria, puente, negocio.id);
+    await activar(nuevoDueno, puente, negocio.id);
+    await unirse(maria, puente, codigoDeInvitacion(await estado(nuevoDueno), usuarioVendedor.id));
+    const venta = await vender(maria, usuarioVendedor, 10);
+    await sincronizar(maria, puente, negocio.id);
+    await sincronizar(nuevoDueno, puente, negocio.id);
+    expect((await nuevoDueno.obtener('compras', compra.id))?.sinCosto).toBe(true);
+    expect(await nuevoDueno.obtener('ventas', venta.id)).toMatchObject({ costo: 250000, sinCosto: true }); // Estimado.
+    await ponerCostoDeCompra(nuevoDueno, usuarioDueno, compra.id, 700000);
+    const lista = (await nuevoDueno.obtener('ventas', venta.id))!;
+    expect(lista.costo).toBe(300000); // (5,000 + 7,000) / 400 litros = L 30.
+    expect(lista.sinCosto).toBeUndefined();
+    expect(await inventario(nuevoDueno, negocio.id)).toEqual([expect.objectContaining({ cantidad: 390000, costo: 300000 })]);
+  });
+
+  it('dos celulares del dueño terminan con el mismo costo aunque cada uno haya puesto otro', async () => {
+    const venta = await vender(await conVendedor(), usuarioVendedor, 5);
+    const { sinCosto: _, ...base } = venta;
+    await dueno.aplicar(negocio.id, { ventas: [{ r: { ...base, costo: 250000 }, t: 10 }] });
+    await dueno.aplicar(negocio.id, { ventas: [{ r: { ...base, costo: 0, sinCosto: true }, t: 20 }] }); // Por el buzón de todos.
+    expect((await dueno.obtener('ventas', venta.id))?.costo).toBe(250000);
+    await dueno.aplicar(negocio.id, { ventas: [{ r: { ...base, costo: 350000 }, t: 20 }] }); // El mismo cambio, por el del dueño.
+    expect((await dueno.obtener('ventas', venta.id))?.costo).toBe(350000);
   });
 
   it('un celular semanas sin internet se entera del cambio de llaves y sigue conectado', async () => {

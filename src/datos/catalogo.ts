@@ -75,13 +75,16 @@ export interface PlanDeCatalogo {
 /** Compara el archivo con los productos guardados: por código si lo hay, si no por nombre. */
 export function planDeCatalogo(filas: FilaCatalogo[], productos: Producto[]): PlanDeCatalogo {
   const plan: PlanDeCatalogo = { nuevos: [], cambios: [], sinCambios: 0, inventarioIgnorado: 0 };
+  // Excel quita los ceros del principio: "0750100" y "750100" son el mismo código.
+  const sinCeros = (c: string) => normal(c).replace(/^0+(?=.)/, '');
   for (const fila of filas) {
     const producto = (fila.codigo && productos.find((p) => p.codigo && normal(p.codigo) === normal(fila.codigo!)))
+      || (fila.codigo && productos.find((p) => p.codigo && sinCeros(p.codigo) === sinCeros(fila.codigo!) && normal(p.nombre) === normal(fila.nombre)))
       // Por nombre solo si falta alguno de los códigos: con códigos distintos son dos productos ("Filtro de aceite" F1 y F2).
       || productos.find((p) => normal(p.nombre) === normal(fila.nombre) && (!fila.codigo || !p.codigo));
     if (!producto) { plan.nuevos.push(fila); continue; }
     if (fila.inventario > 0) plan.inventarioIgnorado++;
-    const cambia = producto.precio !== fila.precio || (fila.codigo && fila.codigo !== producto.codigo) || !producto.activo;
+    const cambia = producto.precio !== fila.precio || (fila.codigo && !(producto.codigo && sinCeros(producto.codigo) === sinCeros(fila.codigo))) || !producto.activo;
     if (cambia) plan.cambios.push({ producto, fila }); else plan.sinCambios++;
   }
   return plan;
@@ -90,7 +93,7 @@ export function planDeCatalogo(filas: FilaCatalogo[], productos: Producto[]): Pl
 /** Aplica el plan: crea los nuevos (con su inventario inicial como compra en el punto elegido) y actualiza precios y códigos. */
 export async function aplicarCatalogo(repo: Repositorio, usuario: Usuario, plan: PlanDeCatalogo, puntoId: string, ahora = new Date()) {
   for (const { producto, fila } of plan.cambios) {
-    await guardarProducto(repo, usuario, { ...producto, precio: fila.precio, codigo: fila.codigo ?? producto.codigo, activo: true }, ahora);
+    await guardarProducto(repo, usuario, { ...producto, precio: fila.precio, codigo: producto.codigo ?? fila.codigo, activo: true }, ahora);
   }
   for (const fila of plan.nuevos) {
     const producto: Producto = {

@@ -7,7 +7,7 @@ export type BaseDeDatos = Dexie & { [K in Tabla]: Table<Tablas[K], string> } & {
   sinc: Table<EstadoSinc, string>;
   cola: Table<Omit<Pendiente, 'n'> & { n?: number }, number>;
   /** aqui: el último cambio se hizo en este celular. */
-  versiones: Table<{ clave: string; negocioId: string; t: number; aqui?: boolean }, string>;
+  versiones: Table<{ clave: string; negocioId: string; t: number; aqui?: boolean; sinCosto?: boolean }, string>;
   avisos: Table<AvisoDeCambio, string>;
 };
 

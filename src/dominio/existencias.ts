@@ -12,8 +12,10 @@ function repasar(negocioId: Id, compras: Compra[], ventas: Venta[], ajustes: Aju
     ...compras.map((c): Paso => ({
       cuando: c.creadoEn, puntoId: c.puntoId, productoId: c.productoId,
       aplicar: (e) => {
-        e.costo = costoTrasCompra(e.cantidad, e.costo, c.cantidad, c.costoTotal); e.cantidad += c.cantidad;
+        // Sin saber lo que costó, se supone el costo que ya había: contarla en cero bajaría el costo de todo lo demás.
         if (c.sinCosto) e.sinCosto = true;
+        else e.costo = costoTrasCompra(e.cantidad, e.costo, c.cantidad, c.costoTotal);
+        e.cantidad += c.cantidad;
       },
     })),
     ...ventas.filter((v) => !v.anulada && !servicios.has(v.productoId)).map((v): Paso => ({

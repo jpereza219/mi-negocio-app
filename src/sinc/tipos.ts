@@ -55,6 +55,8 @@ export interface EstadoSinc {
   publica?: string;
   /** El negocio cambió de llave y no se la dieron a este celular: quedó desconectado. */
   desconectado?: boolean;
+  /** Lo que falta avisar a los demás después de conectarse o de cambiar de llaves. Si se corta el internet, se reintenta al ponerse al día. */
+  falta?: ('registro' | 'copia' | 'pedirCopia')[];
   /**
    * Buzones que este celular del dueño dejó al cambiar las llaves, con el aviso del cambio. El aviso se repite
    * cada pocos días: así un celular que estuvo semanas sin internet también se entera y sigue conectado.

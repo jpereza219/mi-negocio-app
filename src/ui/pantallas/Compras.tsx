@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { registrarCompra, repo, useConsulta } from '../../datos';
+import { almacen, ponerCostoDeCompra, registrarCompra, repo, useConsulta } from '../../datos';
 import { aUnidadBase, cantidadATexto, leerCantidad } from '../../dominio/cantidades';
 import { costoEnCentavos, costoTrasCompra } from '../../dominio/costo';
 import { formatearMonto, leerMonto, montoATexto } from '../../dominio/dinero';
 import { masUsados } from '../../dominio/sugerencias';
 import { gananciaEstimadaDeCompra } from '../../dominio/ganancia';
 import { formatearDia, hoy } from '../../dominio/periodos';
-import { idExistencia, type Unidad } from '../../dominio/tipos';
+import { idExistencia, type Compra, type Unidad } from '../../dominio/tipos';
 import { useSesion } from '../../sesion/Sesion';
 import { t } from '../../textos/es';
 import { Aviso, Boton, Campo, CampoFoto, CampoNumerico, Confirmacion, Fila, ImagenAdjunta, Opciones, Pantalla, Selector } from '../componentes';
@@ -16,12 +16,17 @@ import { iconoDe } from '../iconoProducto';
 import { normal } from '../../dominio/sugerencias';
 
 export function Compras() {
-  const { negocio } = useSesion();
+  const { negocio, usuario } = useSesion();
+  const [sinCosto, setSinCosto] = useState<Compra>();
+  const [costo, setCosto] = useState('');
+  const [error, setError] = useState('');
   const navegar = useNavigate();
   const datos = useConsulta(async () => {
     const f = { negocioId: negocio.id };
     const [compras, productos, puntos] = await Promise.all([repo.listar('compras', f), repo.listar('productos', f), repo.listar('puntos', f)]);
-    return { compras: compras.sort((a, b) => b.dia.localeCompare(a.dia) || b.creadoEn.localeCompare(a.creadoEn)), productos, puntos };
+    // Solo en un celular del dueño: a los de vendedores nunca les llegan los costos.
+    const pedirCosto = !!(await almacen.leerSinc(negocio.id))?.llaveDueno;
+    return { pedirCosto, compras: compras.sort((a, b) => Number(!!b.sinCosto) - Number(!!a.sinCosto) || b.dia.localeCompare(a.dia) || b.creadoEn.localeCompare(a.creadoEn)), productos, puntos };
   }, [negocio.id]);
   return (
     <Pantalla titulo={t.compras.titulo} volver>
@@ -36,20 +41,32 @@ export function Compras() {
             <li key={c.id} className="bg-superficie rounded-xl border border-slate-300 p-3">
               <div className="flex justify-between gap-2 font-semibold">
                 <span className="min-w-0 break-words">{p.nombre} · {cant(c.cantidadEscrita, c.unidadEscrita)}</span>
-                <span className="tabular-nums shrink-0">{formatearMonto(c.costoTotal)}</span>
+                <span className="tabular-nums shrink-0">{c.sinCosto ? '' : formatearMonto(c.costoTotal)}</span>
               </div>
               <p className="text-sm text-slate-700">
                 {formatearDia(c.dia)} · {datos.puntos.find((x) => x.id === c.puntoId)?.nombre}{c.proveedor ? ` · ${c.proveedor}` : ''}{c.aCredito ? ` · ${t.compras.aCreditoCorto}` : ''}
               </p>
               {c.unidadEscrita !== p.unidad && <p className="text-sm text-slate-700">{t.compras.equivale(cant(c.cantidad, p.unidad))}</p>}
-              <Fila etiqueta={t.compras.costoNuevo(unidadSingular(p.unidad))} valor={formatearMonto(costoEnCentavos(c.costoDespues))} />
-              <Fila etiqueta={t.compras.gananciaEstimada} valor={formatearMonto(ganancia)} tono={ganancia < 0 ? 'rojo' : 'verde'} />
+              {c.sinCosto ? datos.pedirCosto && (
+                <Boton variante="secundario" icono="editar" className="mt-2" onClick={() => { setCosto(''); setError(''); setSinCosto(c); }}>{t.compras.escribirCosto}</Boton>
+              ) : <>
+                <Fila etiqueta={t.compras.costoNuevo(unidadSingular(p.unidad))} valor={formatearMonto(costoEnCentavos(c.costoDespues))} />
+                <Fila etiqueta={t.compras.gananciaEstimada} valor={formatearMonto(ganancia)} tono={ganancia < 0 ? 'rojo' : 'verde'} />
+              </>}
               {c.nota && <p className="text-sm text-slate-700">{t.compras.nota}: {c.nota}</p>}
               {c.reciboAdjuntoId && <details><summary className="text-enlace underline min-h-12 flex items-center">{t.comun.verFoto}</summary><ImagenAdjunta id={c.reciboAdjuntoId} alt={t.compras.recibo} /></details>}
             </li>
           );
         })}
       </ul>
+      {sinCosto && (
+        <Confirmacion titulo={t.compras.escribirCosto} textoConfirmar={t.comun.guardar} error={error} onCancelar={() => setSinCosto(undefined)}
+          onConfirmar={() => void ponerCostoDeCompra(almacen, usuario, sinCosto.id, leerMonto(costo) ?? 0).then(() => setSinCosto(undefined), (e) => setError(mensajeDeError(e)))}>
+          <p>{t.compras.sinCostoAyuda}</p>
+          <Fila etiqueta={datos?.productos.find((x) => x.id === sinCosto.productoId)?.nombre ?? ''} valor={cant(sinCosto.cantidadEscrita, sinCosto.unidadEscrita)} />
+          <CampoNumerico etiqueta={t.compras.costoTotal} valor={costo} onCambio={setCosto} decimales={2} mostrar={(v) => formatearMonto(leerMonto(v) ?? 0)} />
+        </Confirmacion>
+      )}
     </Pantalla>
   );
 }

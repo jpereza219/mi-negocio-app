@@ -10,7 +10,9 @@ export function usePasos(ultimoValido: number) {
   const con = (n: number) => { const p = new URLSearchParams(buscar); if (n === 1) p.delete('paso'); else p.set('paso', String(n)); return p; };
   // Si se vuelve a una pregunta sin tener lo anterior, se empieza por la primera que falta.
   const paso = Math.min(Math.max(1, Number(buscar.get('paso')) || 1), ultimoValido);
-  return { paso, ir: (n: number) => setBuscar(con(n)), reiniciar: () => setBuscar(con(1), { replace: true }) };
+  return { paso, // Un segundo toque muy rápido no agrega otro paso al historial.
+    ir: (n: number) => { if (new URLSearchParams(location.hash.split('?')[1]).get('paso') !== String(n)) setBuscar(con(n)); },
+    reiniciar: () => setBuscar(con(1), { replace: true }) };
 }
 
 export function BotonEscuchar({ texto }: { texto: string }) {
