@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type MouseEvent, type ReactNode } from 'react';
 import { repo } from '../../datos';
 import { filtrarSugerencias } from '../../dominio/sugerencias';
 import { reducirImagen } from '../imagen';
@@ -23,9 +23,16 @@ interface PropsBoton extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 /** Botón de al menos 48 px de alto, con ícono y texto. */
-export function Boton({ variante = 'primario', icono, ancho = true, className = '', children, ...resto }: PropsBoton) {
+export function Boton({ variante = 'primario', icono, ancho = true, className = '', children, onClick, ...resto }: PropsBoton) {
+  // Mientras una acción se está guardando, un segundo toque no la repite.
+  const guardando = useRef(false);
+  const alTocar = (e: MouseEvent<HTMLButtonElement>) => {
+    if (guardando.current) return;
+    const r = onClick?.(e) as unknown;
+    if (r instanceof Promise) { guardando.current = true; void r.catch(() => undefined).finally(() => { guardando.current = false; }); }
+  };
   return (
-    <button type="button" {...resto}
+    <button type="button" {...resto} onClick={alTocar}
       className={`min-h-12 px-4 py-2 rounded-xl font-semibold text-base flex items-center justify-center gap-2 text-center
         disabled:opacity-50 ${ancho ? 'w-full' : ''} ${ESTILOS[variante]} ${className}`}>
       {icono && <Icono nombre={icono} />}
@@ -111,15 +118,27 @@ export function Campo({ etiqueta, valor, onCambio, ayuda, opcional, tipo = 'text
         <div role="group" aria-label={t.comun.usadosAntes} className="flex flex-wrap gap-2 mt-2">
           {visibles.map((s) => (
             <button key={s} type="button" onClick={() => (onSugerencia ?? onCambio)(s)}
-              className="relieve min-h-11 px-3 rounded-full border-2 border-slate-400 bg-superficie font-semibold text-left break-words">{s}</button>
+              className="relieve min-h-12 px-3 rounded-full border-2 border-slate-400 bg-superficie font-semibold text-left break-words">{s}</button>
           ))}
           {posibles.length > visibles.length && (
             <button type="button" onClick={() => setTodas(true)}
-              className="min-h-11 px-3 rounded-full text-enlace underline font-semibold">{t.comun.verMas(posibles.length - visibles.length)}</button>
+              className="min-h-12 px-3 rounded-full text-enlace underline font-semibold">{t.comun.verMas(posibles.length - visibles.length)}</button>
           )}
         </div>
       )}
     </div>
+  );
+}
+
+/** "2 servicios" en dos líneas: el número grande y la unidad pequeña. Los montos ("L 100") van en una. */
+function Pildora({ texto }: { texto: string }) {
+  const partes = texto.match(/^([\d.,/½¼¾]+) (.+)$/);
+  if (!partes) return <span className="text-[0.95rem] whitespace-nowrap">{texto}</span>;
+  return (
+    <>
+      <span className="text-[1.05rem]">{partes[1]}{' '}</span>
+      <span className="text-[0.7rem] font-semibold whitespace-nowrap">{partes[2]}</span>
+    </>
   );
 }
 
@@ -131,9 +150,9 @@ export function ValoresRapidos({ etiqueta, valores, onElegir }: { etiqueta: stri
     <div role="group" aria-label={etiqueta} className="grid grid-cols-4 gap-2">
       {valores.map((v) => (
         <button key={v.clave} type="button" onClick={() => onElegir(v.clave)}
-          className="min-h-12 px-0.5 rounded-full border-2 border-blue-700 bg-blue-50 text-enlace text-[0.8rem] font-bold tabular-nums leading-tight whitespace-nowrap overflow-hidden
-            flex items-center justify-center text-center active:brightness-90">
-          {v.texto}
+          className="min-h-12 px-0.5 rounded-full border-2 border-blue-700 bg-blue-50 text-enlace font-bold tabular-nums leading-none overflow-hidden
+            flex flex-col items-center justify-center text-center active:brightness-90">
+          <Pildora texto={v.texto} />
         </button>
       ))}
     </div>
@@ -203,7 +222,7 @@ export function Opciones<T extends string>({ etiqueta, valor, onCambio, opciones
             <button key={o.valor} type="button" aria-pressed={elegida} onClick={() => onCambio(o.valor)}
               className={`min-h-12 rounded-xl border-2 font-semibold flex items-center justify-center gap-1 text-center leading-tight ${angosta ? 'flex-col py-1 px-1 text-[0.85rem]' : 'py-1.5 px-2'}
                 ${elegida ? 'bg-blue-700 border-blue-700 text-white' : 'relieve bg-superficie border-slate-400 text-slate-900'}`}>
-              {elegida && !angosta && <Icono nombre="ok" className="size-5" />}
+              {elegida && !angosta && !o.icono && <Icono nombre="ok" className="size-5" />}
               {o.icono && <Icono nombre={o.icono} className="size-5" />}
               <span className="min-w-0 break-words">{o.texto}</span>
             </button>
@@ -250,9 +269,10 @@ export function CampoFoto({ etiqueta, archivo, onCambio }: { etiqueta: string; a
   const id = useId();
   const url = useUrlDeBlob(archivo);
   const espacioBajo = useEspacioBajo();
+  const [error, setError] = useState(false);
   const clase = `relieve flex-1 min-h-12 px-2 rounded-xl border-2 border-slate-400 bg-superficie font-semibold leading-tight text-center
     flex items-center justify-center gap-2 cursor-pointer has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-amber-500`;
-  const alElegir = (e: React.ChangeEvent<HTMLInputElement>) => { const f = e.target.files?.[0]; if (f) void reducirImagen(f).then(onCambio); e.target.value = ''; };
+  const alElegir = (e: React.ChangeEvent<HTMLInputElement>) => { const f = e.target.files?.[0]; setError(false); if (f) void reducirImagen(f).then(onCambio, () => setError(true)); e.target.value = ''; };
   return (
     <div>
       <p className="font-semibold mb-1">{etiqueta} <span className="font-normal text-slate-600">({t.comun.opcional})</span></p>
@@ -269,6 +289,7 @@ export function CampoFoto({ etiqueta, archivo, onCambio }: { etiqueta: string; a
         </label>
       </div>
       )}
+      {error && <Aviso tipo="error">{t.comun.fotoNoSirve}</Aviso>}
       {archivo && <Boton variante="plano" ancho={false} className="px-0" onClick={() => onCambio(undefined)}>{t.comun.quitarFoto}</Boton>}
     </div>
   );

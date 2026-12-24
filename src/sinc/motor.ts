@@ -9,7 +9,7 @@ const LIMITE_SIN_CONEXION = (DIAS_EN_SERVIDOR - 0.5) * 24 * 3600 * 1000;
 const MAX_MENSAJE = 450_000;
 
 export class ErrorDeSinc extends Error {
-  constructor(public clave: 'codigoInvalido' | 'sinDatos' | 'sinConexion' | 'servidor' | 'soloDueno') { super(clave); }
+  constructor(public clave: 'codigoInvalido' | 'sinDatos' | 'sinConexion' | 'servidor' | 'soloDueno' | 'yaEsDueno') { super(clave); }
 }
 
 type Foto = { __foto: string; tipo: string };
@@ -170,6 +170,7 @@ async function recibirDe(almacen: AlmacenDeSinc, puente: Puente, e: EstadoSinc, 
   let cursor = desde, pidieronCopia = false, leidos = 0, cambiados = 0;
   let negocio: Negocio | undefined;
   let llaves: CambioDeLlaves | undefined;
+  let vencida = false, copias = 0;
   for (let hayMas = true; hayMas && !llaves;) {
     const lote = await puente.recibir(canal, cursor);
     for (const m of lote.mensajes) {
@@ -180,11 +181,13 @@ async function recibirDe(almacen: AlmacenDeSinc, puente: Puente, e: EstadoSinc, 
       if (mensaje.de === e.dispositivo) continue;
       if (mensaje.tipo === 'pedirCopia') { pidieronCopia = true; continue; }
       if (mensaje.tipo === 'llaves') {
-        if (!negocioId) continue; // Al unirse no cuenta: el código ya es el de la llave vigente.
+        // Al unirse: si en este buzón se avisó un cambio de llaves, la invitación es de antes y ya no sirve.
+        if (!negocioId) { vencida = true; continue; }
         llaves = await leerLlaves(e, mensaje);
         break;
       }
       if (!mensaje.registros) continue;
+      if (mensaje.tipo === 'copia') copias++;
       const registros = deTexto(mensaje.registros);
       negocio ??= registros.negocios?.[0]?.r;
       const id = negocioId ?? negocio?.id;
@@ -192,7 +195,7 @@ async function recibirDe(almacen: AlmacenDeSinc, puente: Puente, e: EstadoSinc, 
     }
     hayMas = lote.hayMas && lote.mensajes.length > 0;
   }
-  return { cursor, pidieronCopia, leidos, cambiados, negocio, llaves };
+  return { cursor, pidieronCopia, leidos, cambiados, negocio, llaves, vencida, copias };
 }
 
 /** Recibe del buzón de todos y, en un celular del dueño, también del buzón del dueño. */
@@ -203,6 +206,7 @@ async function recibir(almacen: AlmacenDeSinc, puente: Puente, e: EstadoSinc, ne
   return {
     ...todos, cursorDueno: dueno.cursor, pidieronCopia: todos.pidieronCopia || dueno.pidieronCopia,
     leidos: todos.leidos + dueno.leidos, cambiados: todos.cambiados + dueno.cambiados, negocio: todos.negocio ?? dueno.negocio,
+    copias: todos.copias + dueno.copias,
   };
 }
 
@@ -219,22 +223,35 @@ export async function unirse(almacen: AlmacenDeSinc, puente: Puente, codigo: str
   };
   // Primera pasada sin guardar nada: solo para saber de qué negocio es el código.
   const visto = await recibir({ ...almacen, aplicar: async () => 0 } as AlmacenDeSinc, puente, e);
+  if (visto.vencida) throw new ErrorDeSinc('codigoInvalido');
   if (!visto.negocio) throw new ErrorDeSinc(visto.leidos ? 'sinDatos' : 'codigoInvalido');
   const negocioId = visto.negocio.id;
   const previo = await almacen.leerSinc(negocioId);
+  const habia = !!(await almacen.todo(negocioId)).negocios?.length;
+  // El dueño abrió en su propio celular la invitación de un vendedor: si se aceptara, ya no podría entrar como dueño.
+  if (usuarioId && habia && !previo?.usuarioId) throw new ErrorDeSinc('yaEsDueno');
   if (previo && !previo.desconectado && previo.llave === llave) { // Este celular ya estaba conectado a ese negocio.
-    if (previo.usuarioId !== usuarioId) await almacen.guardarSinc({ ...previo, usuarioId });
+    if (llaveDueno && !previo.llaveDueno) { // Pasa a ser un celular del dueño: recibe también los costos.
+      const dueno: EstadoSinc = { ...previo, usuarioId: undefined, llaveDueno, canalDueno: e.canalDueno, cursorDueno: 0 };
+      await almacen.guardarSinc(dueno);
+      await registrarDispositivo(almacen, puente, dueno);
+    } else if (previo.usuarioId !== usuarioId) await almacen.guardarSinc({ ...previo, usuarioId });
     return visto.negocio;
   }
   await almacen.guardarSinc({ ...e, negocioId });
   const { cursor, cursorDueno, llaves } = await recibir(almacen, puente, { ...e, negocioId }, negocioId);
-  if (llaves) { // El dueño cambió las llaves después de enviar esta invitación: ya no sirve.
-    await almacen.borrarNegocio(negocioId);
+  if (llaves) { // El dueño cambió las llaves mientras este celular se unía: la invitación ya no sirve. Lo que ya había aquí no se toca.
+    if (previo) await almacen.guardarSinc(previo);
+    else if (!habia) await almacen.borrarNegocio(negocioId);
     throw new ErrorDeSinc('codigoInvalido');
   }
   const listo: EstadoSinc = { ...e, negocioId, cursor, cursorDueno, ultimaVez: new Date().toISOString() };
   await almacen.guardarSinc(listo);
   await registrarDispositivo(almacen, puente, listo);
+  // Este celular ya tenía datos del negocio (por ejemplo, ventas que el dueño perdió con su celular): los comparte.
+  if (habia) await subirCopia(almacen, puente, listo);
+  // Invitación usada cuando la copia completa ya se borró del servidor: se pide otra a los demás.
+  if (!visto.copias) await puente.enviar(listo.canal, await cifrar(listo.llave, { v: 1, de: listo.dispositivo, tipo: 'pedirCopia' } satisfies Mensaje));
   return visto.negocio;
 }
 
@@ -291,6 +308,7 @@ export async function sincronizar(almacen: AlmacenDeSinc, puente: Puente, negoci
       return { enviados: pendientes.length + siguiente.enviados, recibidos: cambiados + siguiente.recibidos, quitado: siguiente.quitado };
     }
     e = await prepararLlaves(almacen, puente, e);
+    e = await repetirAvisos(puente, e, ahora);
     if (e.llaveDueno) await almacen.completarCostos(negocioId);
     if (atrasado) {
       // Estuvo sin conexión más tiempo del que el servidor guarda: pide una copia a los demás y sube la suya.
@@ -301,6 +319,8 @@ export async function sincronizar(almacen: AlmacenDeSinc, puente: Puente, negoci
     const completadas = e.llaveDueno ? await almacen.pendientes(negocioId) : [];
     for (const p of completadas) await enviarRegistros(puente, e, 'cambios', p.registros);
     await almacen.quitarPendientes(completadas.map((p) => p.n));
+    // Si mientras tanto cambiaron las llaves, no se escriben encima las de antes.
+    if ((await almacen.leerSinc(negocioId))?.llave !== e.llave) return { enviados: pendientes.length, recibidos: cambiados };
     await almacen.guardarSinc({ ...e, cursor, cursorDueno, ultimaVez: ahora.toISOString(), error: undefined });
     return { enviados: pendientes.length, recibidos: cambiados };
   } catch (error) {
@@ -309,6 +329,22 @@ export async function sincronizar(almacen: AlmacenDeSinc, puente: Puente, negoci
     if (actual) await almacen.guardarSinc({ ...actual, error: clave === 'servidor' ? 'servidor' : 'sinConexion' });
     throw error instanceof ErrorDeSinc ? error : new ErrorDeSinc('sinConexion');
   }
+}
+
+/** Cada 5 días (el servidor borra a los 7) y para los últimos 12 cambios. */
+const REPETIR_AVISO = 5 * 24 * 3600 * 1000;
+const MAX_ANTERIORES = 12;
+
+/** Vuelve a dejar en los buzones viejos el aviso del cambio de llaves, para los celulares que aún no lo leyeron. */
+async function repetirAvisos(puente: Puente, e: EstadoSinc, ahora: Date): Promise<EstadoSinc> {
+  if (!e.anteriores?.some((a) => ahora.getTime() - new Date(a.enviado).getTime() > REPETIR_AVISO)) return e;
+  const anteriores = [];
+  for (const a of e.anteriores) {
+    if (ahora.getTime() - new Date(a.enviado).getTime() <= REPETIR_AVISO) { anteriores.push(a); continue; }
+    await puente.enviar(a.canal, await cifrar(a.llave, a.aviso));
+    anteriores.push({ ...a, enviado: ahora.toISOString() });
+  }
+  return { ...e, anteriores };
 }
 
 /**
@@ -335,8 +371,10 @@ export async function quitarAcceso(almacen: AlmacenDeSinc, puente: Puente, negoc
   const marca = { r: { ...quitado, quitado: { por: porUsuarioId, cuando: ahora.toISOString() } }, t: ahora.getTime() };
   await almacen.aplicar(negocioId, { dispositivos: [marca] });
   // El aviso va por el buzón de todos, cerrado con la llave de antes: así llega también a los vendedores.
-  await puente.enviar(e.canal, await cifrar(e.llave, { v: 1, de: e.dispositivo, tipo: 'llaves', pub: e.publica, llaves, quitados: [dispositivoId] } satisfies Mensaje));
-  const nuevo: EstadoSinc = { ...e, llave, canal: await canalDe(llave), cursor: 0, llaveDueno, canalDueno: await canalDe(llaveDueno), cursorDueno: 0 };
+  const aviso: Mensaje = { v: 1, de: e.dispositivo, tipo: 'llaves', pub: e.publica, llaves, quitados: [dispositivoId] };
+  await puente.enviar(e.canal, await cifrar(e.llave, aviso));
+  const anteriores = [...(e.anteriores ?? []), { llave: e.llave, canal: e.canal, aviso, enviado: ahora.toISOString() }].slice(-MAX_ANTERIORES);
+  const nuevo: EstadoSinc = { ...e, llave, canal: await canalDe(llave), cursor: 0, llaveDueno, canalDueno: await canalDe(llaveDueno), cursorDueno: 0, anteriores };
   await almacen.guardarSinc(nuevo);
   await registrarDispositivo(almacen, puente, nuevo);
   await subirCopia(almacen, puente, nuevo);

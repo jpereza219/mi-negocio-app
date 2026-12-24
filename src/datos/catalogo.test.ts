@@ -1,3 +1,4 @@
+import { aCsv } from '../dominio/csv';
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import { abrirBase } from './dexie/bd';
@@ -51,5 +52,16 @@ describe('lista de productos en archivo', () => {
     expect((await repo.obtener('existencias', idExistencia(punto.id, cadena.id)))?.cantidad).toBe(4000);
     expect(despues).toHaveLength(4);
     expect(despues.find((p) => p.nombre === 'Mano de obra')?.servicio).toBe(true);
+  });
+
+  it('dos productos con el mismo nombre y código distinto no se confunden, y 1,250 son mil doscientos cincuenta', () => {
+    const { filas } = leerCatalogo('nombre;codigo;unidad;precio\nFiltro de aceite;F2;unidad;1,250');
+    expect(filas[0].precio).toBe(125000);
+    const f1: Producto = { id: '1', negocioId: 'n', nombre: 'Filtro de aceite', codigo: 'F1', unidad: 'unidad', precio: 15000, umbralBajo: 0, presentaciones: [], activo: true, creadoEn: '' };
+    expect(planDeCatalogo(filas, [f1])).toMatchObject({ nuevos: [{ codigo: 'F2' }], cambios: [] });
+  });
+
+  it('un texto que parece fórmula no se ejecuta en la hoja de cálculo', () => {
+    expect(aCsv(['a', 'b'], [['=1+1', '-50.00'], ['@x', 3]])).toBe("a,b\r\n'=1+1,-50.00\r\n'@x,3\r\n");
   });
 });

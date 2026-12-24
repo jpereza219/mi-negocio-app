@@ -1,10 +1,11 @@
 const TRAZOS = {
+  voz: 'M4 10v4h4l5 4V6L8 10zM16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11',
   venta: 'M3 6h2l2.4 10h10.2L20 8H7.5M9 20a1 1 0 100-2 1 1 0 000 2zm8 0a1 1 0 100-2 1 1 0 000 2z',
   dia: 'M4 6h16M4 12h16M4 18h10',
   cierre: 'M6 11V8a6 6 0 1112 0v3M5 11h14v10H5z',
   panel: 'M4 20V10m6 10V4m6 16v-8m4 8H2',
-  credito: 'M16 11a4 4 0 10-8 0 4 4 0 008 0zM4 21a8 8 0 0116 0',
-  mas: 'M5 12h.01M12 12h.01M19 12h.01',
+  credito: 'M6 3h9l4 4v14H6zM9 9h4M9 13h7M9 17h7',
+  mas: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
   volver: 'M15 5l-7 7 7 7',
   borrar: 'M9 5h11v14H9l-6-7zM13 9l4 6m0-6l-4 6',
   ok: 'M5 13l4 4L19 7',

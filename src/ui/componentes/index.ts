@@ -6,3 +6,4 @@ export * from './Pantalla';
 export * from './Teclado';
 export * from './AvisosDeCambios';
 export * from './AyudaDeVenta';
+export * from './Mosaico';

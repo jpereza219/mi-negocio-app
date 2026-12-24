@@ -5,7 +5,7 @@
 import type { jsPDF as JsPDF } from 'jspdf';
 import { formatearMonto } from '../dominio/dinero';
 import type { Informe } from '../dominio/informe';
-import { formatearDia } from '../dominio/periodos';
+import { diaDe, formatearDia } from '../dominio/periodos';
 import type { Cliente, Producto, Punto, Usuario } from '../dominio/tipos';
 import { t } from '../textos/es';
 import { cant } from './formato';
@@ -143,7 +143,7 @@ class Hoja {
 export async function crearInformePdf(negocio: string, punto: string, filtro: string | undefined, inf: Informe, c: Catalogos, ahora = new Date()): Promise<Blob> {
   const { jsPDF } = await import('jspdf');
   const pdf = new jsPDF({ unit: 'mm', format: 'a4' });
-  const fecha = `${formatearDia(ahora.toISOString().slice(0, 10))} ${ahora.toTimeString().slice(0, 5)}`;
+  const fecha = `${formatearDia(diaDe(ahora))} ${ahora.toTimeString().slice(0, 5)}`;
   const h = new Hoja(pdf, I.pie(negocio, fecha));
   const nombre = <T extends { id: string; nombre: string }>(xs: T[], id: string) => xs.find((x) => x.id === id)?.nombre ?? '—';
   const producto = (id: string) => c.productos.find((p) => p.id === id);

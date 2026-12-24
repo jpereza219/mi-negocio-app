@@ -7,7 +7,7 @@ import { gananciaDeVenta, gananciaEstimadaDeCompra, resumenPeriodo } from './gan
 import { diferenciaDeCaja, estadoDeDiferencia, resumenCaja } from './caja';
 import { diferenciaDeInventario, haySuficiente, inventarioBajo, inventarioEsperado } from './inventario';
 import { clientesConSaldo, historialDeCliente, saldosPorCliente } from './credito';
-import { diasDe, diaDe, formatearDia, rangoDe, sumarDias } from './periodos';
+import { diasDe, diaDe, formatearDia, rangoDe, sumarDias, rangoAnterior } from './periodos';
 import { ventasPorDia, ventasPorPunto, ventasPorVendedor } from './reportes';
 import { aCsv, montoCsv } from './csv';
 import { abono, ajuste, anulada, compra, gasto, venta } from './fabricas.prueba';
@@ -256,4 +256,10 @@ describe('csv', () => {
     expect(aCsv(['a', 'b'], [['x,y', 'dijo "sí"'], [1, 'z']])).toBe('a,b\r\n"x,y","dijo ""sí"""\r\n1,z\r\n');
     expect(montoCsv(125000)).toBe('1250.00');
   });
+});
+
+it('el periodo anterior es el que va justo antes, también al cambiar de mes y de año', () => {
+  expect(rangoAnterior('hoy', '2027-01-01')).toEqual({ desde: '2026-12-31', hasta: '2026-12-31' });
+  expect(rangoAnterior('semana', '2026-12-24')).toEqual({ desde: '2026-12-14', hasta: '2026-12-20' });
+  expect(rangoAnterior('mes', '2027-03-31')).toEqual({ desde: '2027-02-01', hasta: '2027-02-28' });
 });

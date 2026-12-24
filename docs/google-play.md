@@ -3,7 +3,8 @@
 ## Lo que ya está listo
 
 - Identificador de la app: `hn.cajaclara.app` (no se puede cambiar después de publicar).
-- Textos de la ficha: `docs/tienda.md`.
+- Textos de la ficha, respuestas para los formularios y mensaje para las personas de prueba: `docs/tienda.md`.
+- Ícono, portada y capturas: carpeta `docs/tienda/`.
 - Política de privacidad: https://jpereza219.github.io/mi-negocio-app/privacidad.html
 - Paquete para la tienda (AAB): lo arma GitHub en cada cambio a `main`, firmado con la llave de subida, si los secretos de abajo existen.
 

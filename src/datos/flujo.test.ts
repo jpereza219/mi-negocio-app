@@ -5,13 +5,13 @@ import { RepositorioDexie } from './dexie/repositorioDexie';
 import { ErrorDeNegocio } from './errores';
 import type { Repositorio } from './repositorio';
 import {
-  usoDeNegocios, usoDeVendedores,
+  diaSinCerrar, llegoDespuesDelCierre, prepararCierre, usoDeNegocios, usoDeVendedores,
   aceptarDiferenciaDeInventario, ajustarVentaCerrada, anularVenta, cerrarDia, crearNegocio, guardarProducto,
   guardarPunto, guardarUsuario, marcarRevisado, nuevoId, registrarAbono, registrarCompra, registrarGasto, registrarMovimientoCaja, registrarPagoProveedor,
   registrarVenta, registrarVentas, restablecerPin, nuevoCodigoDelNegocio,
 } from './operaciones';
 import { cantidadPorMonto, totalPorCantidad } from '../dominio/precio';
-import { resumenPeriodo } from '../dominio/ganancia';
+import { corregirVentas, resumenPeriodo } from '../dominio/ganancia';
 import { inventarioEsperado } from '../dominio/inventario';
 import { clientesConSaldo, deudasConProveedores } from '../dominio/credito';
 import { idExistencia, type FormaPago, type Negocio, type Producto, type Punto, type Usuario } from '../dominio/tipos';
@@ -180,7 +180,10 @@ describe('reglas', () => {
 
   it('el vendedor no registra compras, gastos ni abonos, y no vende en otro punto', async () => {
     await falla(registrarCompra(repo, vendedor, { puntoId: punto.id, productoId: gasolina.id, cantidad: 1000, costoTotal: 100, ahora }), 'soloDueno');
-    await falla(registrarGasto(repo, vendedor, { puntoId: punto.id, concepto: 'x', monto: 100, deCaja: true, ahora }), 'soloDueno');
+    // El vendedor anota gastos de su caja, pero no los pagados de otra parte ni los de otro día o punto.
+    await falla(registrarGasto(repo, vendedor, { puntoId: punto.id, concepto: 'x', monto: 100, deCaja: false, ahora }), 'soloDueno');
+    await falla(registrarGasto(repo, vendedor, { puntoId: punto.id, concepto: 'x', monto: 100, deCaja: true, dia: '2026-12-01', ahora }), 'soloDueno');
+    await falla(registrarGasto(repo, vendedor, { puntoId: 'otro', concepto: 'x', monto: 100, deCaja: true, ahora }), 'otroPunto');
     await falla(registrarAbono(repo, vendedor, { clienteId: 'c', puntoId: punto.id, monto: 100, formaPago: 'efectivo', ahora }), 'soloDueno');
     await falla(registrarVenta(repo, vendedor, { puntoId: 'otro', productoId: gasolina.id, cantidad: 1000, total: 3000, formaPago: 'efectivo', ahora }), 'otroPunto');
   });
@@ -309,5 +312,55 @@ describe('planes (apagados hasta que haya fecha de inicio)', () => {
       await guardarUsuario(repo, dueno, { ...vendedor, id: nuevoId(), nombre });
     }
     expect(await usoDeVendedores(repo, negocio.id, inicio)).toEqual({ cantidad: 3, cupo: 3 });
+  });
+});
+
+describe('dinero que sale de la caja', () => {
+  it('el gasto del vendedor y la compra pagada de la caja se descuentan del dinero esperado', async () => {
+    await registrarCompra(repo, dueno, { puntoId: punto.id, productoId: gasolina.id, cantidad: 100000, costoTotal: 20000, deCaja: true, ahora });
+    await registrarGasto(repo, vendedor, { puntoId: punto.id, concepto: 'Combustible', monto: 5000, deCaja: true, ahora });
+    const caja = await prepararCierre(repo, negocio.id, punto.id, DIA, 100000);
+    expect(caja).toMatchObject({ retiros: 20000, gastosCaja: 5000, esperado: 75000 });
+    // A crédito no sale dinero de la caja.
+    await registrarCompra(repo, dueno, { puntoId: punto.id, productoId: gasolina.id, cantidad: 1000, costoTotal: 3000, proveedor: 'Sur', aCredito: true, deCaja: true, ahora });
+    expect((await prepararCierre(repo, negocio.id, punto.id, DIA, 100000)).retiros).toBe(20000);
+  });
+});
+
+describe('correcciones y cierres atrasados', () => {
+  it('corregir del todo una venta a crédito ya cerrada quita su costo y la deuda', async () => {
+    await surtir();
+    const v = await vender(10, 'credito', { clienteNuevo: { nombre: 'Doña Marta' } });
+    await cerrarDia(repo, dueno, { puntoId: punto.id, fondoInicial: 0, contado: 0, ahora });
+    await ajustarVentaCerrada(repo, dueno, v.id, { monto: -v.total, cantidad: v.cantidad, motivo: 'No fue' }, ahora);
+    const f = { negocioId: negocio.id };
+    const [ventas, ajustes] = [await repo.listar('ventas', f), await repo.listar('ajustes', f)];
+    expect(resumenPeriodo(ventas, [], ajustes)).toMatchObject({ totalVendido: 0, costoVendido: 0, ganancia: 0, numeroDeVentas: 0 });
+    expect(clientesConSaldo(corregirVentas(ventas, ajustes), [])).toEqual([]);
+    await falla(registrarAbono(repo, dueno, { clienteId: v.clienteId!, puntoId: punto.id, monto: 100, formaPago: 'efectivo', ahora }), 'abonoMayorQueSaldo');
+  });
+
+  it('un día que quedó sin cerrar se puede cerrar al día siguiente', async () => {
+    await surtir();
+    await vender(1);
+    expect(await diaSinCerrar(repo, negocio.id, punto.id, '2026-12-11')).toBeUndefined(); // Nunca ha cerrado: no se le reclama.
+    await cerrarDia(repo, dueno, { puntoId: punto.id, fondoInicial: 0, contado: 3000, ahora });
+    const jueves = new Date(2026, 11, 11, 9), viernes = new Date(2026, 11, 12, 0, 10);
+    await vender(2, 'efectivo', { ahora: jueves });
+    expect(await diaSinCerrar(repo, negocio.id, punto.id, '2026-12-11')).toBeUndefined();
+    expect(await diaSinCerrar(repo, negocio.id, punto.id, '2026-12-12')).toBe('2026-12-11');
+    const c = await cerrarDia(repo, vendedor, { puntoId: punto.id, fondoInicial: 0, contado: 6000, dia: '2026-12-11', ahora: viernes });
+    expect(c).toMatchObject({ dia: '2026-12-11', diferencia: 0 });
+    expect(await diaSinCerrar(repo, negocio.id, punto.id, '2026-12-12')).toBeUndefined();
+    await falla(cerrarDia(repo, dueno, { puntoId: punto.id, fondoInicial: 0, contado: 0, dia: '2026-12-20', ahora: viernes }), 'noEncontrado');
+  });
+
+  it('avisa si llegan ventas de otro celular después del cierre', async () => {
+    await surtir();
+    const c = await cerrarDia(repo, dueno, { puntoId: punto.id, fondoInicial: 0, contado: 3000, ahora });
+    expect(await llegoDespuesDelCierre(repo, c)).toEqual({ vendido: 0, esperado: 0 });
+    const otra = { id: nuevoId(), negocioId: negocio.id, puntoId: punto.id, usuarioId: vendedor.id, creadoEn: ahora.toISOString(), dia: DIA, productoId: gasolina.id, cantidad: 1000, precio: 3000, costo: 0, total: 3000, formaPago: 'efectivo' as const };
+    await repo.guardar({ ventas: [otra] });
+    expect(await llegoDespuesDelCierre(repo, c)).toEqual({ vendido: 3000, esperado: 3000 });
   });
 });

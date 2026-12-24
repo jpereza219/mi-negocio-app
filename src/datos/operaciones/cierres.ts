@@ -1,6 +1,7 @@
 import { ErrorDeNegocio } from '../errores';
 import type { Repositorio } from '../repositorio';
 import { diferenciaDeCaja, resumenCaja, type ResumenCaja } from '../../dominio/caja';
+import { sumarDias } from '../../dominio/periodos';
 import { diferenciaDeInventario } from '../../dominio/inventario';
 import type { Ajuste, Centavos, Cierre, Dia, Id, MedicionInventario, Milesimas, Usuario } from '../../dominio/tipos';
 import { cierreDe, exigirDueno, exigirPunto, existenciaDe, sello } from './comunes';
@@ -18,6 +19,36 @@ export async function prepararCierre(repo: Repositorio, negocioId: Id, puntoId: 
   return cuota ? { ...caja, cuota, esperado: caja.esperado + cuota } : caja;
 }
 
+/**
+ * Un día anterior con movimiento de dinero que quedó sin cerrar, después del último cierre (hasta 7 días atrás).
+ * Si el negocio nunca ha cerrado un día, no se le reclama nada.
+ */
+export async function diaSinCerrar(repo: Repositorio, negocioId: Id, puntoId: Id, dia: Dia): Promise<Dia | undefined> {
+  const cierres = await repo.listar('cierres', { negocioId, puntoId });
+  if (!cierres.length) return undefined;
+  const ultimo = cierres.reduce((m, c) => (c.dia > m ? c.dia : m), '');
+  const desde = [sumarDias(ultimo, 1), sumarDias(dia, -7)].sort()[1], hasta = sumarDias(dia, -1);
+  if (desde > hasta) return undefined;
+  const f = { negocioId, puntoId, desde, hasta };
+  const [ventas, abonos, gastos, movimientos, punto] = await Promise.all([
+    repo.listar('ventas', f), repo.listar('abonos', f), repo.listar('gastos', f), repo.listar('movimientosCaja', f), repo.obtener('puntos', puntoId),
+  ]);
+  const dias = [...ventas.filter((v) => !v.anulada), ...abonos, ...gastos.filter((g) => g.deCaja), ...movimientos].map((x) => x.dia);
+  // Con cuota diaria no hay ventas que lo delaten: se pregunta por ayer.
+  if (punto?.cuotaDiaria) dias.push(hasta);
+  return dias.sort()[0];
+}
+
+/** Dinero que llegó de otros celulares después de hecho el cierre: cuánto cambia lo que debía haber y lo vendido. */
+export async function llegoDespuesDelCierre(repo: Repositorio, c: Cierre): Promise<{ vendido: Centavos; esperado: Centavos }> {
+  const ahora = await prepararCierre(repo, c.negocioId, c.puntoId, c.dia, c.fondoInicial);
+  const vendido = (p: ResumenCaja['porFormaPago']) => Object.values(p).reduce((s, n) => s + n, 0);
+  return {
+    vendido: vendido(ahora.porFormaPago) - vendido(c.porFormaPago),
+    esperado: ahora.esperado - (ahora.cuota ?? 0) - (c.esperado - (c.cuota ?? 0)),
+  };
+}
+
 export interface DatosDeCierre {
   puntoId: Id;
   fondoInicial: Centavos;
@@ -33,6 +64,7 @@ export async function cerrarDia(repo: Repositorio, usuario: Usuario, d: DatosDeC
   if (!(d.contado >= 0) || !(d.fondoInicial >= 0)) throw new ErrorDeNegocio('montoInvalido');
   const base = sello(usuario, d.puntoId, d.ahora);
   const dia = d.dia ?? base.dia;
+  if (dia > base.dia) throw new ErrorDeNegocio('noEncontrado');
   if (await cierreDe(repo, base.negocioId, d.puntoId, dia)) throw new ErrorDeNegocio('cierreYaHecho');
   const negocio = await repo.obtener('negocios', base.negocioId);
   if (!negocio) throw new ErrorDeNegocio('noEncontrado');

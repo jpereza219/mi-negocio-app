@@ -3,14 +3,14 @@ import { repo, restablecerPin, useConsulta } from '../../datos';
 import { cargarEjemplo } from '../../datos/ejemplo';
 import type { Negocio, Usuario } from '../../dominio/tipos';
 import { t } from '../../textos/es';
-import { Aviso, Boton, Campo, Dialogo, ElementoLista, Encabezado, Teclado } from '../componentes';
+import { Aviso, Boton, Campo, Cuadro, Dialogo, ElementoLista, Encabezado, Icono, Logo, Mosaico, Teclado } from '../componentes';
 import { SelectorDeTema } from '../componentes/SelectorDeTema';
 import { mensajeDeError } from '../formato';
 import { Asistente } from './Asistente';
 import { Unirse } from './Celulares';
 import { Restaurar } from './Copia';
 import { negocioQuitado, olvidarQuitado, usuarioFijo } from '../../sinc/automatico';
-import { ICONO_GIRO } from '../giro';
+import { aplicarGiro, ICONO_GIRO } from '../giro';
 
 type Paso = { tipo: 'inicio' } | { tipo: 'restaurar' } | { tipo: 'unirse'; codigo?: string } | { tipo: 'nuevo'; archivo?: boolean } | { tipo: 'usuarios'; negocio: Negocio } | { tipo: 'pin'; negocio: Negocio; usuario: Usuario };
 
@@ -25,12 +25,15 @@ export function Entrada({ onEntrar }: { onEntrar: (u: Usuario) => void }) {
     return codigo ? { tipo: 'unirse', codigo } : { tipo: 'inicio' };
   });
   if (!negocios) return null;
+  // Desde que se elige el negocio, la pantalla usa su color y sus palabras.
+  const elegido = 'negocio' in paso ? paso.negocio : paso.tipo === 'inicio' && negocios.length === 1 ? negocios[0] : undefined;
+  if (paso.tipo !== 'nuevo') aplicarGiro(elegido?.giro);
 
   if (paso.tipo === 'nuevo') return <Asistente onListo={onEntrar} desdeArchivo={paso.archivo} onSalir={() => setPaso({ tipo: 'inicio' })} />;
   if (paso.tipo === 'unirse') {
-    return <Unirse codigoInicial={paso.codigo} onVolver={() => { location.hash = '#/venta'; setPaso({ tipo: 'inicio' }); }}
+    return <Unirse codigoInicial={paso.codigo} onVolver={() => { location.hash = '#/inicio'; setPaso({ tipo: 'inicio' }); }}
       onListo={async ({ negocio, usuarioId }) => {
-        location.hash = '#/venta';
+        location.hash = '#/inicio';
         const usuario = usuarioId ? await repo.obtener('usuarios', usuarioId) : undefined;
         setPaso(usuario ? { tipo: 'pin', negocio, usuario } : { tipo: 'usuarios', negocio });
       }} />;
@@ -59,18 +62,19 @@ export function Entrada({ onEntrar }: { onEntrar: (u: Usuario) => void }) {
 
   return (
     <div className="min-h-dvh max-w-md mx-auto flex flex-col">
-      <Encabezado titulo={t.app} />
+      {negocios.length === 0 ? <Portada /> : <Encabezado titulo={t.app} />}
       <main className="p-4 seguro-pie flex flex-col gap-3">
         {quitado && <Aviso tipo="alerta">{t.celulares.quitadoAqui}</Aviso>}
         {negocios.length === 0 ? (
           <>
-            <h2 className="text-2xl font-bold">{t.entrada.bienvenida}</h2>
-            <p className="text-lg">{t.entrada.descripcion}</p>
             <Boton icono="tienda" onClick={() => setPaso({ tipo: 'nuevo' })}>{t.entrada.crearNegocio}</Boton>
             <p className="text-sm text-slate-700">{t.entrada.crearAyuda}</p>
-            <Boton variante="secundario" icono="archivo" onClick={() => setPaso({ tipo: 'nuevo', archivo: true })}>{t.entrada.desdeArchivo}</Boton>
-            <Boton variante="secundario" icono="celular" onClick={() => setPaso({ tipo: 'unirse' })}>{t.celulares.unirse}</Boton>
-            <Boton variante="secundario" icono="descargar" onClick={() => setPaso({ tipo: 'restaurar' })}>{t.copia.restaurarTitulo}</Boton>
+            <Mosaico titulo={t.entrada.otrasFormas}>
+              <Cuadro icono="celular" texto={t.celulares.unirse} onClick={() => setPaso({ tipo: 'unirse' })} />
+              <Cuadro icono="archivo" texto={t.entrada.desdeArchivo} onClick={() => setPaso({ tipo: 'nuevo', archivo: true })} />
+              <Cuadro icono="descargar" texto={t.copia.restaurarTitulo} onClick={() => setPaso({ tipo: 'restaurar' })} />
+            </Mosaico>
+            <h2 className="font-bold -mb-1.5">{t.entrada.probar}</h2>
             <CargarEjemplo />
           </>
         ) : (
@@ -82,12 +86,29 @@ export function Entrada({ onEntrar }: { onEntrar: (u: Usuario) => void }) {
             <Boton variante="secundario" icono="agregar" onClick={() => setPaso({ tipo: 'nuevo' })}>{t.entrada.otroNegocio}</Boton>
             <Boton variante="secundario" icono="celular" onClick={() => setPaso({ tipo: 'unirse' })}>{t.celulares.unirse}</Boton>
             <Boton variante="secundario" icono="descargar" onClick={() => setPaso({ tipo: 'restaurar' })}>{t.copia.restaurarTitulo}</Boton>
-            <CargarEjemplo />
+            {!negocios.some((n) => n.esEjemplo) && <CargarEjemplo />}
           </>
         )}
         <SelectorDeTema />
       </main>
     </div>
+  );
+}
+
+/** Primera pantalla de un celular nuevo: la marca y lo que ofrece la app. */
+function Portada() {
+  useEffect(() => { document.title = t.app; }, []);
+  return (
+    <header className="bg-acento text-white seguro-arriba rounded-b-3xl">
+      <div className="px-5 pt-7 pb-6 flex flex-col items-center text-center gap-2">
+        <Logo className="size-20 rounded-[1.1rem] border-2 border-white/40 shadow-lg" />
+        <h1 className="text-3xl font-bold">{t.app}</h1>
+        <p className="text-lg leading-snug">{t.entrada.lema}</p>
+        <ul className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-sm font-semibold">
+          {t.entrada.ventajas.map((v) => <li key={v} className="flex items-center gap-1"><Icono nombre="ok" className="size-4" />{v}</li>)}
+        </ul>
+      </div>
+    </header>
   );
 }
 
@@ -130,7 +151,7 @@ function Usuarios({ negocio, onElegir, onVolver, onNuevo }: { negocio: Negocio; 
             detalle={[t.roles[u.rol], punto].filter(Boolean).join(' · ')} onClick={() => onElegir(u)} />;
         })}
         {!onVolver && !vendedorFijo && <Boton variante="plano" onClick={onNuevo}>{t.entrada.otroNegocio}</Boton>}
-        {!vendedorFijo && <CargarEjemplo />}
+        {!onVolver && !vendedorFijo && !negocio.esEjemplo && <CargarEjemplo />}
         <SelectorDeTema />
       </main>
     </div>

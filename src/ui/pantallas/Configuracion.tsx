@@ -9,9 +9,11 @@ import { GIROS, UNIDADES, type Giro, type Presentacion, type Producto, type Punt
 import { useSesion } from '../../sesion/Sesion';
 import { t } from '../../textos/es';
 import {
-  Aviso, Boton, BotonArchivo, Campo, CampoFoto, CampoNumerico, Confirmacion, CrearCodigo, Dialogo, Fila, ElementoLista, Etiqueta, ImagenAdjunta, Opciones, Pantalla, Selector, Tarjeta, Titulo,
+  Aviso, Boton, BotonArchivo, Campo, CampoFoto, CampoNumerico, Confirmacion, CrearCodigo, Cuadro, Dialogo, Fila, ElementoLista, Etiqueta, ImagenAdjunta, Mosaico, Opciones, Pantalla, Selector, Tarjeta, Titulo,
 } from '../componentes';
 import { cant, mensajeDeError, unidadPlural, unidadSingular } from '../formato';
+import { SelectorDeVenta } from '../componentes/SelectorDeVenta';
+import { ultimaCopia } from '../../sinc/copia';
 import { CargarEjemplo } from './Entrada';
 import { ICONO_GIRO } from '../giro';
 import { iconoDe } from '../iconoProducto';
@@ -22,15 +24,46 @@ import { descargarArchivo } from '../exportar';
 /** Medidas conocidas ya llenas: 1 galón = 3.785 litros. Las demás quedan vacías. */
 const equivalenciaDe = (base: Unidad, u: Unidad): string => { const e = equivalenciaConocida(base, u); return e ? cantidadATexto(e) : ''; };
 
+/** Todo lo que se prepara una sola vez, junto, para que lo haga el dueño o alguien que le ayude. */
 export function Configuracion() {
   const navegar = useNavigate();
+  const { negocio } = useSesion();
+  const hecho = useConsulta(async () => {
+    const f = { negocioId: negocio.id };
+    const [productos, usuarios] = await Promise.all([repo.listar('productos', f), repo.listar('usuarios', f)]);
+    return { productos: productos.some((p) => p.activo && p.precio > 0), vendedores: usuarios.some((u) => u.activo && u.rol === 'vendedor') };
+  }, [negocio.id]);
+  const pasos: [string, boolean, string][] = [
+    [t.config.pasoProductos, !!hecho?.productos, '/configuracion/productos'], [t.config.pasoVendedores, !!hecho?.vendedores, '/configuracion/usuarios'],
+    [t.config.pasoCodigo, !!negocio.recuperacion, '/mas'], [t.config.pasoCopia, !!ultimaCopia(negocio.id), '/copia'],
+  ];
+  const falta = !negocio.esEjemplo && !!hecho && pasos.some(([, listo]) => !listo);
   return (
-    <Pantalla titulo={t.config.titulo} volver>
-      <ElementoLista icono="tienda" titulo={t.config.negocio} onClick={() => navegar('/configuracion/negocio')} />
-      <ElementoLista icono="venta" titulo={t.config.puntos} onClick={() => navegar('/configuracion/puntos')} />
-      <ElementoLista icono="compra" titulo={t.config.productos} onClick={() => navegar('/configuracion/productos')} />
-      <ElementoLista icono="usuario" titulo={t.config.usuarios} onClick={() => navegar('/configuracion/usuarios')} />
-      <ElementoLista icono="qr" titulo={t.config.transferencia} onClick={() => navegar('/configuracion/transferencia')} />
+    <Pantalla titulo={t.mas.irAConfigurar} volver>
+      <p>{t.config.ayudante}</p>
+      {falta && (
+        <Tarjeta className="!py-2">
+          <Titulo>{t.config.lista}</Titulo>
+          {pasos.map(([nombre, listo, ruta]) => (
+            <button key={ruta} type="button" disabled={listo} onClick={() => navegar(ruta)} className="w-full min-h-12 flex items-center gap-2 text-left border-t border-slate-200">
+              <Icono nombre={listo ? 'ok' : 'siguiente'} className={listo ? 'text-green-800' : 'text-enlace'} />
+              <span className="flex-1 font-semibold">{nombre}</span>
+              <span className={`text-sm ${listo ? 'text-green-800' : 'text-slate-700'}`}>{listo ? t.config.listaHecho : t.config.listaFalta}</span>
+            </button>
+          ))}
+        </Tarjeta>
+      )}
+      <Mosaico titulo={t.config.titulo}>
+        <Cuadro icono="etiqueta" texto={t.config.productos} onClick={() => navegar('/configuracion/productos')} />
+        <Cuadro icono="usuario" texto={t.config.usuarios} onClick={() => navegar('/configuracion/usuarios')} />
+        <Cuadro icono="celular" texto={t.celulares.titulo} onClick={() => navegar('/celulares')} />
+        <Cuadro icono="venta" texto={t.config.puntos} onClick={() => navegar('/configuracion/puntos')} />
+        <Cuadro icono="qr" texto={t.config.transferencia} onClick={() => navegar('/configuracion/transferencia')} />
+        <Cuadro icono="descargar" texto={t.copia.titulo} onClick={() => navegar('/copia')} />
+        <Cuadro icono="tienda" texto={t.config.negocio} onClick={() => navegar('/configuracion/negocio')} />
+        <Cuadro icono="info" texto={t.plan.entrada} onClick={() => navegar('/plan')} />
+      </Mosaico>
+      <SelectorDeVenta />
       <Tarjeta>
         <Titulo>{t.config.ejemplo}</Titulo>
         <CargarEjemplo />
@@ -56,7 +89,8 @@ function useGuardar() {
   return { guardar, avisos, error };
 }
 
-const estado = (activo: boolean) => <Etiqueta tono={activo ? 'verde' : 'gris'} icono={activo ? 'ok' : undefined}>{activo ? t.comun.activo : t.comun.inactivo}</Etiqueta>;
+// Solo se marca lo inactivo: lo normal no necesita etiqueta.
+const estado = (activo: boolean) => (activo ? undefined : <Etiqueta tono="gris">{t.comun.inactivo}</Etiqueta>);
 const opcionesActivo = [{ valor: 'si' as const, texto: t.comun.activo }, { valor: 'no' as const, texto: t.comun.inactivo }];
 
 export function ConfigNegocio() {
@@ -269,7 +303,7 @@ function ListaEnArchivo({ productos }: { productos: Producto[] }) {
     } catch (e) { setError(mensajeDeError(e)); } finally { setOcupado(false); }
   };
   return (
-    <details className="rounded-xl border border-slate-300 bg-white dark:bg-slate-900 px-4 py-2">
+    <details className="rounded-xl border border-slate-300 bg-superficie px-4 py-2">
       <summary className="min-h-12 flex items-center font-semibold cursor-pointer">{C.titulo}</summary>
       <div className="flex flex-col gap-3 pb-2">
         <p className="text-slate-700">{C.ayuda}</p>

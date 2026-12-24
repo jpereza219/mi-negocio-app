@@ -9,7 +9,8 @@ import type { Producto, Venta } from '../../dominio/tipos';
 import { useSesion } from '../../sesion/Sesion';
 import { EstadoDeConexion } from './Celulares';
 import { t } from '../../textos/es';
-import { Aviso, Boton, Campo, CampoNumerico, Confirmacion, Dialogo, Etiqueta, Fila, ImagenAdjunta, Pantalla, Tarjeta, Titulo, verAyudaDeNuevo } from '../componentes';
+import { Aviso, Boton, Campo, CampoNumerico, Confirmacion, Dialogo, Etiqueta, Fila, Icono, ImagenAdjunta, Pantalla, Tarjeta, Titulo } from '../componentes';
+import { SelectorDeVenta } from '../componentes/SelectorDeVenta';
 import { SelectorDeTema } from '../componentes/SelectorDeTema';
 import { SelectorDePunto } from '../componentes/SelectorDePunto';
 import { cant, mensajeDeError } from '../formato';
@@ -49,7 +50,6 @@ export function VentasDelDia() {
   return (
     <Pantalla titulo={titulo} volver={esDueno}>
       {!esDueno && <Boton variante="secundario" icono="efectivo" onClick={() => navegar('/caja')}>{t.caja.titulo}</Boton>}
-      {!esDueno && <Boton variante="secundario" icono="info" onClick={() => { verAyudaDeNuevo(usuario.id); navegar('/venta'); }}>{t.ayudaVenta.verDeNuevo}</Boton>}
       {esDueno && (
         <>
           <SelectorDePunto />
@@ -75,18 +75,23 @@ export function VentasDelDia() {
                 <span className="font-semibold min-w-0 break-words">{p?.nombre} · {p && cant(v.cantidad, p.unidad)}</span>
                 <span className={`font-bold tabular-nums shrink-0 ${v.anulada ? 'line-through text-slate-600' : ''}`}>{formatearMonto(v.total)}</span>
               </div>
-              <p className="text-sm text-slate-700">
+              <div className="flex items-end justify-between gap-2">
+              <p className="text-sm text-slate-700 min-w-0">
                 {formatearHora(v.creadoEn)} · {t.formasPago[v.formaPago]}
                 {v.referencia ? ` · ${v.referencia}` : ''}{cliente ? ` · ${cliente}` : ''}{esDueno ? ` · ${nombre(v.usuarioId)}` : ''}
               </p>
+              {!v.anulada && (!datos.cerrado || esDueno) && (
+                <button type="button" aria-label={`${datos.cerrado ? t.miDia.corregir : t.miDia.anular}: ${p?.nombre ?? ''} ${formatearMonto(v.total)}`}
+                  onClick={() => { setExito(''); (datos.cerrado ? setCorregir : setAnular)(v); }}
+                  className="min-h-12 -mb-2 -mr-1 px-2 shrink-0 flex items-center gap-1 text-sm font-semibold text-enlace rounded-lg active:bg-slate-200">
+                  <Icono nombre={datos.cerrado ? 'editar' : 'quitar'} className="size-5" />{datos.cerrado ? t.miDia.corregirCorto : t.miDia.anularCorto}
+                </button>
+              )}
+              </div>
               {v.capturaAdjuntoId && <details className="mt-1"><summary className="text-enlace underline min-h-12 flex items-center">{t.comun.verFoto}</summary><ImagenAdjunta id={v.capturaAdjuntoId} alt={t.venta.captura} /></details>}
-              {v.anulada ? (
+              {v.anulada && (
                 <p className="mt-1"><Etiqueta tono="rojo" icono="error">{t.miDia.anulada}</Etiqueta> <span className="text-sm">{t.miDia.motivo(v.anulada.motivo)}</span></p>
-              ) : !datos.cerrado ? (
-                <Boton variante="secundario" className="mt-2" onClick={() => { setExito(''); setAnular(v); }}>{t.miDia.anular}</Boton>
-              ) : esDueno ? (
-                <Boton variante="secundario" className="mt-2" icono="editar" onClick={() => { setExito(''); setCorregir(v); }}>{t.miDia.corregir}</Boton>
-              ) : null}
+              )}
             </li>
           );
         })}
@@ -109,6 +114,7 @@ export function VentasDelDia() {
         </Tarjeta>
       )}
 
+      {!esDueno && <SelectorDeVenta />}
       {!esDueno && <SelectorDeTema />}
 
       {anular && <Anular venta={anular} producto={producto(anular.productoId)} onCerrar={() => setAnular(undefined)}

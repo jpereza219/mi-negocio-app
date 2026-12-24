@@ -45,12 +45,13 @@ export function separarCsv(texto: string): { filas: string[][]; separador: strin
     } else celda += c;
   }
   if (celda || fila.length) { fila.push(celda); filas.push(fila); }
-  return { filas: filas.map((f) => f.map((x) => x.trim())), separador };
+  return { filas: filas.map((f) => f.map((x) => x.trim().replace(/^'(?=[=+\-@])/, ''))), separador };
 }
 
-/** "1.250,50", "1,250.50", "L 32" → texto con punto decimal. */
-function numero(texto: string): string {
+/** "1.250,50", "1,250.50", "L 32" → texto con punto decimal. En dinero, "1,250" son mil doscientos cincuenta. */
+export function numero(texto: string, dinero = false): string {
   let s = texto.replace(/[Ll$\s]/g, '');
+  if (dinero && /^\d{1,3}(,\d{3})+$/.test(s)) return s.replace(/,/g, '');
   if (s.includes(',') && s.includes('.')) s = s.lastIndexOf(',') > s.lastIndexOf('.') ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
   else if (s.includes(',')) s = s.replace(',', '.');
   return s;
@@ -90,10 +91,10 @@ export function leerPlantilla(texto: string): { datos: DatosIniciales | null; er
     else if (tipo === P.tipos.producto) {
       const unidad = unidadDe(celda('detalle') || 'unidad');
       if (!unidad) { error(P.unidadDesconocida(celda('detalle'))); continue; }
-      const precio = leerMonto(numero(celda('precio')));
+      const precio = leerMonto(numero(celda('precio'), true));
       if (!precio || precio <= 0) { error(P.precioInvalido); continue; }
       const inventario = celda('inventario') ? leerCantidad(numero(celda('inventario'))) : 0;
-      const costo = celda('costo') ? leerMonto(numero(celda('costo'))) : 0;
+      const costo = celda('costo') ? leerMonto(numero(celda('costo'), true)) : 0;
       if (inventario === null) { error(P.numeroInvalido('inventario')); continue; }
       if (costo === null) { error(P.numeroInvalido('costo')); continue; }
       if (inventario > 0 && costo <= 0) { error(P.costoFaltante); continue; }

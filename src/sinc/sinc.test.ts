@@ -317,6 +317,115 @@ describe('celulares de vendedores y quitar el acceso', () => {
   });
 });
 
+describe('nada se pierde al conectar, quitar accesos o cambiar de celular', () => {
+  const estado = async (r: RepositorioDexie) => (await r.leerSinc(negocio.id))!;
+  const f = () => ({ negocioId: negocio.id });
+  const conVendedor = async () => {
+    const c = celular();
+    await sincronizar(dueno, puente, negocio.id);
+    await unirse(c, puente, codigoDeInvitacion(await estado(dueno), usuarioVendedor.id));
+    await sincronizar(dueno, puente, negocio.id);
+    return c;
+  };
+  const dispositivoDe = async (r: RepositorioDexie) => (await estado(r)).dispositivo;
+
+  it('abrir una invitación vieja no borra el negocio del celular', async () => {
+    const maria = await conVendedor(), sale = await conVendedor();
+    const vieja = codigoDeInvitacion(await estado(dueno), usuarioVendedor.id), viejaDueno = codigoDeInvitacion(await estado(dueno));
+    await quitarAcceso(dueno, puente, negocio.id, await dispositivoDe(sale), usuarioDueno.id);
+    await sincronizar(maria, puente, negocio.id);
+    await vender(maria, usuarioVendedor, 3);
+    const antes = await estado(maria);
+    await expect(unirse(maria, puente, vieja)).rejects.toMatchObject({ clave: 'codigoInvalido' });
+    await expect(unirse(dueno, puente, viejaDueno)).rejects.toMatchObject({ clave: 'codigoInvalido' });
+    expect(await maria.listar('ventas', f())).toHaveLength(1);
+    expect(await estado(maria)).toEqual(antes);
+    expect(await dueno.negocios()).toHaveLength(1);
+    await sincronizar(maria, puente, negocio.id);
+    await sincronizar(dueno, puente, negocio.id);
+    expect(await dueno.listar('ventas', f())).toHaveLength(1);
+  });
+
+  it('el dueño que abre la invitación de su vendedor sigue siendo dueño', async () => {
+    const antes = await estado(dueno);
+    await expect(unirse(dueno, puente, codigoDeInvitacion(antes, usuarioVendedor.id))).rejects.toMatchObject({ clave: 'yaEsDueno' });
+    expect(await estado(dueno)).toEqual(antes);
+  });
+
+  it('el celular de un vendedor pasa a ser del dueño con la invitación del dueño', async () => {
+    const maria = await conVendedor();
+    await unirse(maria, puente, codigoDeInvitacion(await estado(dueno)));
+    expect((await estado(maria)).usuarioId).toBeUndefined();
+    expect((await estado(maria)).llaveDueno).toBe((await estado(dueno)).llaveDueno);
+  });
+
+  it('una venta anulada sin internet queda anulada aunque el dueño le haya puesto el costo después', async () => {
+    const maria = await conVendedor();
+    const venta = await vender(maria, usuarioVendedor, 10);
+    await sincronizar(maria, puente, negocio.id);
+    await anularVenta(maria, usuarioVendedor, venta.id, 'Error');
+    await new Promise((r) => setTimeout(r, 5));
+    await sincronizar(dueno, puente, negocio.id); // Recibe la venta sin anular y le pone el costo, más tarde que la anulación.
+    for (const r of [maria, dueno, maria, dueno]) await sincronizar(r, puente, negocio.id);
+    for (const r of [maria, dueno]) {
+      expect((await r.obtener('ventas', venta.id))?.anulada?.motivo).toBe('Error');
+      expect((await inventario(r, negocio.id))[0].cantidad).toBe(200000);
+    }
+    expect((await dueno.obtener('ventas', venta.id))?.costo).toBe(250000);
+  });
+
+  it('con el reloj de otro celular adelantado, el cambio de aquí igual llega', async () => {
+    const maria = await conVendedor();
+    const adelantada = { ...gasolina, precio: 3300 }, t = Date.now() + 600_000;
+    await dueno.aplicar(negocio.id, { productos: [{ r: adelantada, t }] });
+    await maria.aplicar(negocio.id, { productos: [{ r: adelantada, t }] });
+    await guardarProducto(dueno, usuarioDueno, { ...adelantada, precio: 3400 });
+    await sincronizar(dueno, puente, negocio.id);
+    await sincronizar(maria, puente, negocio.id);
+    expect((await maria.obtener('productos', gasolina.id))?.precio).toBe(3400);
+  });
+
+  it('el dueño restaura una copia vieja en otro celular y recupera las ventas que tiene su vendedor', async () => {
+    const maria = await conVendedor();
+    const nuevoDueno = celular();
+    await nuevoDueno.aplicar(negocio.id, await dueno.todo(negocio.id)); // La copia de ayer.
+    const venta = await vender(maria, usuarioVendedor, 4);
+    await sincronizar(maria, puente, negocio.id);
+    await activar(nuevoDueno, puente, negocio.id);
+    await unirse(maria, puente, codigoDeInvitacion(await estado(nuevoDueno), usuarioVendedor.id));
+    await sincronizar(nuevoDueno, puente, negocio.id);
+    expect(await nuevoDueno.obtener('ventas', venta.id)).toMatchObject({ total: venta.total });
+  });
+
+  it('un celular semanas sin internet se entera del cambio de llaves y sigue conectado', async () => {
+    const maria = await conVendedor(), sale = await conVendedor(), sale2 = await conVendedor();
+    const real = Date.now();
+    let ahora = real;
+    puente.ahora = () => ahora;
+    await quitarAcceso(dueno, puente, negocio.id, await dispositivoDe(sale), usuarioDueno.id, new Date(ahora));
+    await sincronizar(sale2, puente, negocio.id, new Date(ahora));
+    await quitarAcceso(dueno, puente, negocio.id, await dispositivoDe(sale2), usuarioDueno.id, new Date(ahora));
+    const venta = await vender(maria, usuarioVendedor, 2); // Sin internet.
+    for (let dia = 1; dia <= 20; dia++) { ahora = real + dia * DIA; await sincronizar(dueno, puente, negocio.id, new Date(ahora)); }
+    await sincronizar(maria, puente, negocio.id, new Date(ahora));
+    await sincronizar(dueno, puente, negocio.id, new Date(ahora));
+    expect((await estado(maria)).llave).toBe((await estado(dueno)).llave);
+    expect(await dueno.obtener('ventas', venta.id)).toBeTruthy();
+    expect((await sincronizar(sale, puente, negocio.id, new Date(ahora))).quitado).toBe(true);
+  });
+
+  it('ponerse al día no escribe encima de unas llaves nuevas', async () => {
+    const llave = nuevaLlave();
+    const lento = { enviar: puente.enviar.bind(puente), recibir: async (c: string, d: number) => {
+      const r = await puente.recibir(c, d);
+      await dueno.guardarSinc({ ...(await estado(dueno)), llave });
+      return r;
+    } };
+    await sincronizar(dueno, lento, negocio.id);
+    expect((await estado(dueno)).llave).toBe(llave);
+  });
+});
+
 describe('inventario recalculado', () => {
   it('da lo mismo que el inventario guardado en los datos de ejemplo', async () => {
     const r = celular();

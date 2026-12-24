@@ -141,7 +141,7 @@ export function NuevaCompra() {
       {muchos && <Campo etiqueta={t.venta.buscarProducto} valor={buscar} onCambio={setBuscar} maximo={40} />}
       {muchos && mostrados.length === 0 && <p className="text-slate-700">{t.venta.sinResultados}</p>}
       {datos.productos.length > 1 && mostrados.length > 0 && (
-        <Opciones etiqueta={t.comun.producto} valor={producto.id} columnas={mostrados.length > 2 ? 1 : 2}
+        <Opciones etiqueta={t.comun.producto} valor={producto.id} columnas={2}
           onCambio={(id) => { setProductoId(id); setUnidad(undefined); }} opciones={mostrados.map((p) => ({ valor: p.id, texto: p.nombre, icono: iconoDe(p, negocio.giro) }))} />
       )}
       {ultima && (

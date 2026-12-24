@@ -32,3 +32,16 @@ export function iconoDe(p: Pick<Producto, 'nombre' | 'unidad' | 'icono' | 'servi
   if (p.servicio) return 'llave';
   return giro ? POR_GIRO[giro] : 'etiqueta';
 }
+
+/** Ícono para un gasto, según su nombre: ayuda a encontrarlo sin leer. */
+export function iconoDeGasto(concepto: string): IconoProducto | 'gasto' | 'celular' | 'tienda' | 'usuario' {
+  const n = normal(concepto);
+  if (/recarga|telefono|celular|internet/.test(n)) return 'celular';
+  if (/alquiler|renta|local$/.test(n) && !/luz|agua/.test(n)) return 'tienda';
+  if (/sueldo|salario|pago a|ayudante/.test(n)) return 'usuario';
+  if (/flete|transporte|\bbus|\btaxi/.test(n)) return 'carro';
+  if (/comida|almuerzo|desayuno|cena|refresco/.test(n)) return 'comida';
+  if (/mantenimiento|arreglo|reparacion|taller/.test(n)) return 'llave';
+  if (/luz|energia/.test(n)) return 'foco';
+  return POR_PALABRA.find(([r]) => r.test(n))?.[1] ?? 'gasto';
+}

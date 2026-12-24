@@ -18,7 +18,7 @@ export function Encabezado({ titulo, volver, derecha }: { titulo: string; volver
           <Icono nombre="volver" /><span>{t.comun.volver}</span>
         </button>
       )}
-      <h1 className="text-xl font-bold px-2 flex-1 min-w-0 break-words">{titulo}</h1>
+      <h1 className={`${titulo.length > 19 ? 'text-base leading-tight' : 'text-xl'} font-bold px-2 flex-1 min-w-0 break-words`}>{titulo}</h1>
       {derecha}
       </div>
     </header>
@@ -42,7 +42,7 @@ export function BarraInferior() {
     <nav aria-label={t.nav.principal}
       className="fixed bottom-0 inset-x-0 z-20 bg-superficie border-t border-slate-400 seguro-abajo">
       <div className="max-w-md mx-auto flex">
-        <Enlace a="/venta" icono="venta" texto={t.nav.venta} />
+        <Enlace a="/inicio" icono="tienda" texto={t.nav.inicio} />
         {esDueno ? (
           <>
             <Enlace a="/panel" icono="panel" texto={t.nav.panel} />
@@ -52,8 +52,7 @@ export function BarraInferior() {
         ) : (
           <>
             <Enlace a="/mi-dia" icono="dia" texto={t.nav.miDia} />
-            <Enlace a="/cierre" icono="cierre" texto={t.nav.cierre} />
-          </>
+                      </>
         )}
       </div>
     </nav>

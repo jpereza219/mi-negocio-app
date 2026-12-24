@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { almacen } from '../../datos';
-import { formatearDia, hoy } from '../../dominio/periodos';
+import { diaDe, formatearDia, hoy } from '../../dominio/periodos';
 import { useSesion } from '../../sesion/Sesion';
 import { anotarCopia, contrasenaValida, copiaVencida, crearCopia, ErrorDeCopia, restaurarCopia, ultimaCopia } from '../../sinc/copia';
 import { t } from '../../textos/es';
@@ -30,7 +30,7 @@ export function Copia() {
     try {
       const archivo = await crearCopia(almacen, negocio.id, negocio.nombre, contrasena);
       const nombre = C.nombreArchivo(negocio.nombre.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, ''), hoy());
-      await descargarBinario(nombre, new Blob([archivo], { type: 'application/octet-stream' }));
+      if (!(await descargarBinario(nombre, new Blob([archivo], { type: 'application/octet-stream' })))) return setError(C.noGuardada);
       anotarCopia(negocio.id); setUltima(ultimaCopia(negocio.id));
       setContrasena(''); setRepetida(''); setExito(C.creada);
     } catch (e) { setError(mensaje(e)); } finally { setOcupado(false); }
@@ -39,7 +39,7 @@ export function Copia() {
   return (
     <Pantalla titulo={C.titulo} volver>
       <p>{C.explicacion}</p>
-      <p className="font-semibold">{ultima ? C.ultima(formatearDia(ultima.slice(0, 10))) : C.nunca}</p>
+      <p className="font-semibold">{ultima ? C.ultima(formatearDia(diaDe(new Date(ultima)))) : C.nunca}</p>
       <Campo etiqueta={C.contrasena} ayuda={C.contrasenaAyuda} tipo="password" valor={contrasena} onCambio={setContrasena} maximo={64} />
       <Campo etiqueta={C.repetir} tipo="password" valor={repetida} onCambio={setRepetida} maximo={64} />
       {error && <Aviso tipo="error">{error}</Aviso>}
@@ -63,7 +63,7 @@ export function Restaurar({ onListo }: { onListo?: (negocioId: string) => void }
     setOcupado(true); setError(''); setExito('');
     try {
       const r = await restaurarCopia(almacen, await archivo.text(), contrasena);
-      setExito(C.restaurada(r.nombre, formatearDia(r.creadoEn.slice(0, 10))));
+      setExito(C.restaurada(r.nombre, formatearDia(diaDe(new Date(r.creadoEn)))));
       setContrasena('');
       onListo?.(r.negocioId);
     } catch (e) { setError(mensaje(e)); } finally { setOcupado(false); }

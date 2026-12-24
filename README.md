@@ -15,8 +15,9 @@ El nombre de la app es "Caja Clara" (antes "Mi Negocio"). Está en `src/config.t
 
 | Módulo | Quién lo usa | Qué hace |
 | --- | --- | --- |
+| Inicio | Vendedor y dueño | Lo vendido hoy, lo que debe haber en la caja y botones grandes: Vendí, Gasté, Compré, Me pagaron, Cerrar el día. Una pregunta por pantalla, que se puede escuchar |
 | Registrar venta | Vendedor y dueño | Por cantidad o por monto; uno o varios productos; búsqueda por nombre o código; nunca más de lo que hay en inventario |
-| Compras y gastos | Dueño | Suma al inventario y recalcula el costo por unidad; gastos aparte |
+| Compras y gastos | Dueño (el vendedor, gastos de su caja) | Suma al inventario y recalcula el costo por unidad; gastos aparte |
 | Cierre del día | Vendedor y dueño | Dinero esperado contra dinero contado; medición opcional del inventario |
 | Ventas a crédito | Dueño | Clientes con saldo pendiente, abonos e historial |
 | Panel | Dueño | Ventas, ganancia, gastos, inventario, cierres; filtro por producto; informe en PDF; compartir y exportar a CSV |
@@ -26,7 +27,7 @@ La app **no procesa pagos, no recibe dinero y no guarda datos de tarjetas**. Los
 
 ## Probarla con datos de ejemplo
 
-En la primera pantalla (o en Más → Configuración) toque **Cargar datos de ejemplo**. Se crean seis negocios con 30 días de movimientos:
+En la primera pantalla (o en Más → Configurar el negocio) toque **Cargar datos de ejemplo**. Se crean seis negocios con 30 días de movimientos:
 
 - **Agua Los Pinos**: dos pipas, agua por barril y por viaje.
 - **Combustible La Esperanza**: un punto fijo, gasolina súper, regular y diésel.

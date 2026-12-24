@@ -27,12 +27,21 @@ export default {
     if (!canal) return responder({ error: 'ruta' }, 404);
     const vence = Date.now() - DIAS * 24 * 3600 * 1000;
 
+    // Un mismo origen no puede llenar el servidor ni gastar la cuota de todos. El celular reintenta solo más tarde.
+    if (env.LIMITE) {
+      const { success } = await env.LIMITE.limit({ key: peticion.headers.get('cf-connecting-ip') ?? 'sin-ip' });
+      if (!success) return responder({ error: 'espere' }, 429);
+    }
+
     if (peticion.method === 'POST') {
       const datos = await peticion.text();
       if (!datos || datos.length > MAX_MENSAJE || !/^[A-Za-z0-9+/=]+$/.test(datos)) return responder({ error: 'mensaje' }, 400);
-      await env.DB.prepare('DELETE FROM mensajes WHERE creado < ?').bind(vence).run();
-      const { n } = await env.DB.prepare('SELECT COUNT(*) AS n FROM mensajes WHERE canal = ?').bind(canal).first();
-      if (n >= MAX_POR_CANAL) return responder({ error: 'lleno' }, 429);
+      // La limpieza y el conteo leen muchas filas: se hacen en uno de cada 20 envíos.
+      if (Math.random() < 0.05) {
+        await env.DB.prepare('DELETE FROM mensajes WHERE creado < ?').bind(vence).run();
+        const { n } = await env.DB.prepare('SELECT COUNT(*) AS n FROM mensajes WHERE canal = ?').bind(canal).first();
+        if (n >= MAX_POR_CANAL) return responder({ error: 'lleno' }, 429);
+      }
       const r = await env.DB.prepare('INSERT INTO mensajes (canal, datos, creado) VALUES (?, ?, ?)').bind(canal, datos, Date.now()).run();
       return responder({ id: r.meta.last_row_id });
     }

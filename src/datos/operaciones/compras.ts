@@ -1,8 +1,8 @@
 import { ErrorDeNegocio } from '../errores';
 import type { Repositorio } from '../repositorio';
 import { costoTrasCompra } from '../../dominio/costo';
-import type { Ajuste, Centavos, Compra, Dia, Gasto, Id, Milesimas, Unidad, Usuario } from '../../dominio/tipos';
-import { exigirDiaAbierto, exigirDueno, existenciaDe, guardarAdjunto, sello } from './comunes';
+import type { Ajuste, Centavos, Compra, Dia, Gasto, Id, Milesimas, MovimientoCaja, Unidad, Usuario } from '../../dominio/tipos';
+import { exigirDiaAbierto, exigirDueno, exigirPunto, existenciaDe, guardarAdjunto, sello } from './comunes';
 
 export interface DatosDeCompra {
   puntoId: Id;
@@ -16,6 +16,8 @@ export interface DatosDeCompra {
   proveedor?: string;
   /** Comprada a crédito: necesita el nombre del proveedor. */
   aCredito?: boolean;
+  /** Se pagó con dinero de la caja: además queda como salida de caja, para que el cierre cuadre. */
+  deCaja?: boolean;
   nota?: string;
   recibo?: Blob;
   ahora?: Date;
@@ -32,6 +34,8 @@ export async function registrarCompra(repo: Repositorio, usuario: Usuario, d: Da
   if (!producto) throw new ErrorDeNegocio('noEncontrado');
 
   const base = sello(usuario, d.puntoId, d.ahora);
+  const deCaja = !!d.deCaja && !d.aCredito;
+  if (deCaja) await exigirDiaAbierto(repo, base.negocioId, d.puntoId, d.dia ?? base.dia);
   const existencia = await existenciaDe(repo, base.negocioId, d.puntoId, d.productoId);
   const costoDespues = costoTrasCompra(existencia.cantidad, existencia.costo, d.cantidad, d.costoTotal);
   const compra: Compra = {
@@ -51,7 +55,10 @@ export async function registrarCompra(repo: Repositorio, usuario: Usuario, d: Da
     costoDespues,
     precioVigente: producto.precio,
   };
+  const salida: MovimientoCaja | undefined = deCaja
+    ? { ...sello(usuario, d.puntoId, d.ahora), dia: compra.dia, tipo: 'retiro', monto: d.costoTotal, nota: `Compra: ${producto.nombre}` } : undefined;
   await repo.guardar({
+    ...(salida ? { movimientosCaja: [salida] } : {}),
     compras: [compra],
     existencias: [{ ...existencia, cantidad: existencia.cantidad + d.cantidad, costo: costoDespues }],
   });
@@ -61,7 +68,11 @@ export async function registrarCompra(repo: Repositorio, usuario: Usuario, d: Da
 export interface DatosDeGasto { puntoId: Id; concepto: string; monto: Centavos; deCaja: boolean; dia?: Dia; ahora?: Date }
 
 export async function registrarGasto(repo: Repositorio, usuario: Usuario, d: DatosDeGasto): Promise<Gasto> {
-  exigirDueno(usuario);
+  // El vendedor solo anota gastos de hoy pagados con el dinero de su caja (por ejemplo, el combustible del mototaxi).
+  if (usuario.rol === 'vendedor') {
+    exigirPunto(usuario, d.puntoId);
+    if (!d.deCaja || (d.dia && d.dia !== sello(usuario, d.puntoId, d.ahora).dia)) throw new ErrorDeNegocio('soloDueno');
+  }
   if (!d.puntoId) throw new ErrorDeNegocio('puntoObligatorio');
   if (!d.concepto.trim()) throw new ErrorDeNegocio('conceptoObligatorio');
   if (!(d.monto > 0)) throw new ErrorDeNegocio('montoInvalido');

@@ -80,11 +80,12 @@ export function Cierre() {
       <Tarjeta>
         <Fila fuerte etiqueta={t.cierre.totalVendido} valor={formatearMonto(caja.totalVendido)} />
         <h3 className="font-bold mt-2">{t.cierre.ventasPorForma}</h3>
-        {FORMAS_PAGO.map((f) => <Fila key={f} etiqueta={t.formasPago[f]} valor={formatearMonto(caja.porFormaPago[f])} />)}
-        <h3 className="font-bold mt-2">{t.cierre.abonosRecibidos}</h3>
-        <Fila etiqueta={t.cierre.abonosEfectivo} valor={formatearMonto(caja.abonosEfectivo)} />
-        <Fila etiqueta={t.cierre.abonosOtros} valor={formatearMonto(caja.abonosOtros)} />
-        <Fila etiqueta={t.cierre.gastosCaja} valor={formatearMonto(caja.gastosCaja)} />
+        {FORMAS_PAGO.filter((f) => f === 'efectivo' || caja.porFormaPago[f] !== 0).map((f) => <Fila key={f} etiqueta={t.formasPago[f]} valor={formatearMonto(caja.porFormaPago[f])} />)}
+        {(caja.abonosEfectivo !== 0 || caja.abonosOtros !== 0) && <h3 className="font-bold mt-2">{t.cierre.abonosRecibidos}</h3>}
+        {caja.abonosEfectivo !== 0 && <Fila etiqueta={t.cierre.abonosEfectivo} valor={formatearMonto(caja.abonosEfectivo)} />}
+        {caja.abonosOtros !== 0 && <Fila etiqueta={t.cierre.abonosOtros} valor={formatearMonto(caja.abonosOtros)} />}
+        {(caja.gastosCaja > 0 || caja.retiros > 0 || caja.ingresos > 0 || caja.pagosProveedores > 0) && <h3 className="font-bold mt-2">{t.cierre.movimientos}</h3>}
+        {caja.gastosCaja > 0 && <Fila etiqueta={t.cierre.gastosCaja} valor={formatearMonto(caja.gastosCaja)} />}
         {caja.retiros > 0 && <Fila etiqueta={t.cierre.retiros} valor={formatearMonto(caja.retiros)} />}
         {caja.ingresos > 0 && <Fila etiqueta={t.cierre.ingresos} valor={formatearMonto(caja.ingresos)} />}
         {caja.pagosProveedores > 0 && <Fila etiqueta={t.cierre.pagosProveedores} valor={formatearMonto(caja.pagosProveedores)} />}

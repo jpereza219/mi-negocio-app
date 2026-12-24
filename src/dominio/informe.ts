@@ -3,7 +3,7 @@
  */
 import { costoDe } from './costo';
 import { clientesConSaldo } from './credito';
-import { gananciaDeVenta, resumenPeriodo, vigentes, type ResumenPeriodo } from './ganancia';
+import { corregirVentas, gananciaDeVenta, resumenPeriodo, vigentes, type ResumenPeriodo } from './ganancia';
 import { ventasPorDia, ventasPorPunto, ventasPorVendedor, type Grupo } from './reportes';
 import type { Rango } from './periodos';
 import {
@@ -43,14 +43,15 @@ export interface DatosDeInforme {
   cierres: Cierre[];
   productos: Producto[];
   existencias: Existencia[];
-  /** De todo el tiempo: el saldo de crédito no depende del periodo. */
+  /** De todo el tiempo y ya corregidas: el saldo de crédito no depende del periodo. */
   ventasACredito: Venta[];
   abonos: Abono[];
 }
 
 export function armarInforme(d: DatosDeInforme): Informe {
   const resumen = resumenPeriodo(d.ventas, d.gastos, d.ajustes, d.cierres);
-  const activas = vigentes(d.ventas);
+  const corregidas = corregirVentas(d.ventas, d.ajustes);
+  const activas = vigentes(corregidas);
 
   const gastos = new Map<string, Centavos>();
   for (const g of d.gastos) {
@@ -91,9 +92,9 @@ export function armarInforme(d: DatosDeInforme): Informe {
     gastosPorConcepto: [...gastos].map(([concepto, monto]) => ({ concepto, monto })).sort((a, b) => b.monto - a.monto),
     porFormaPago: FORMAS_PAGO.filter((f) => formas.get(f)).map((forma) => ({ forma, monto: formas.get(forma)! })),
     porProducto: [...productos.values()].sort((a, b) => b.totalVendido - a.totalVendido),
-    porPunto: ventasPorPunto(d.ventas),
-    porVendedor: ventasPorVendedor(d.ventas),
-    porDia: ventasPorDia(d.ventas, d.rango),
+    porPunto: ventasPorPunto(corregidas),
+    porVendedor: ventasPorVendedor(corregidas),
+    porDia: ventasPorDia(corregidas, d.rango),
     compras: { cantidad: d.compras.length, total: d.compras.reduce((s, c) => s + c.costoTotal, 0) },
     inventario,
     valorInventario: inventario.reduce((s, f) => s + f.valor, 0),

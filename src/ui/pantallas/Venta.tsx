@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { cierreDe, registrarVentas, repo, useConsulta } from '../../datos';
-import { aUnidadBase, cantidadATexto, formatearNumero, leerCantidad, precioDePresentacion } from '../../dominio/cantidades';
+import { cantidadATexto, formatearNumero } from '../../dominio/cantidades';
 import { formatearMonto, leerMonto } from '../../dominio/dinero';
-import { masRepetidos, normal } from '../../dominio/sugerencias';
+import { calcularLinea, valoresRapidos } from '../../dominio/lineaDeVenta';
+import { normal } from '../../dominio/sugerencias';
 import { haySuficiente } from '../../dominio/inventario';
 import { hoy, sumarDias } from '../../dominio/periodos';
-import { cantidadPorMonto, totalPorCantidad } from '../../dominio/precio';
 import { FORMAS_PAGO, idExistencia, type Centavos, type Cliente, type FormaPago, type Milesimas, type Negocio, type Producto, type Unidad } from '../../dominio/tipos';
 import { useSesion } from '../../sesion/Sesion';
 import { t } from '../../textos/es';
@@ -19,15 +19,12 @@ import { textoDeRecibo } from '../recibo';
 import { enviarPorWhatsApp } from '../whatsapp';
 import { iconoDe } from '../iconoProducto';
 
-const ICONOS_PAGO: Record<FormaPago, NombreIcono> = {
+export const ICONOS_PAGO: Record<FormaPago, NombreIcono> = {
   efectivo: 'efectivo', transferencia: 'transferencia', tarjeta: 'tarjeta', sinContacto: 'contacto', credito: 'credito', otro: 'otro',
 };
 /** Formas de pago que se cobran fuera de la app y llevan número de referencia opcional. */
-const CON_REFERENCIA: FormaPago[] = ['transferencia', 'tarjeta', 'sinContacto'];
-type ClienteElegido = { id?: string; nombre: string; telefono?: string } | undefined;
-
-/** Unidades que se venden enteras: no tiene sentido vender "L 50 de viaje". */
-const SIN_MONTO: Unidad[] = ['unidad', 'frasco', 'servicio', 'cilindro', 'viaje'];
+export const CON_REFERENCIA: FormaPago[] = ['transferencia', 'tarjeta', 'sinContacto'];
+export type ClienteElegido = { id?: string; nombre: string; telefono?: string } | undefined;
 
 /** Un producto ya agregado a la lista de la venta. */
 interface Linea { clave: string; producto: Producto; unidad: Unidad; escrito: Milesimas; cantidad: Milesimas; total: Centavos; precioBase?: Centavos }
@@ -81,35 +78,17 @@ export function Venta() {
   if (!producto) return <Pantalla titulo={t.venta.titulo}><Aviso tipo="info">{t.venta.sinProductos}</Aviso></Pantalla>;
 
   const variosProductos = !!negocio.variosProductos;
-  const presentacion = producto.presentaciones.find((p) => p.unidad === unidad);
-  const unidadVenta = presentacion?.unidad ?? producto.unidad;
-  const conMonto = !SIN_MONTO.includes(unidadVenta);
-  const modoReal = conMonto ? modo : 'cantidad';
-  const precioLista = precioDePresentacion(producto, presentacion);
-  const precioUnidad = precioEspecial ?? precioLista;
+  const calculo = calcularLinea(producto, unidad, modo, texto, precioEspecial);
+  const { presentacion, unidadVenta, conMonto, modoReal, precioLista, precioUnidad, escrito, cantidadEnUnidad, cantidad, total, enUnidad } = calculo;
   const existencia = datos.existencias.find((e) => e.id === idExistencia(punto.id, producto.id))?.cantidad ?? 0;
   const enLista = lineas.filter((l) => l.producto.id === producto.id).reduce((s, l) => s + l.cantidad, 0);
   const disponible = existencia - enLista;
-  const enUnidad = (base: Milesimas) => (presentacion ? Math.round((base * 1000) / presentacion.equivale) : base);
-
-  // Lo escrito es la cantidad o el monto; la app calcula lo otro con el precio.
-  const escrito = modoReal === 'cantidad' ? leerCantidad(texto) : leerMonto(texto);
-  const cantidadEnUnidad = escrito === null ? 0 : modoReal === 'cantidad' ? escrito : cantidadPorMonto(precioUnidad, escrito);
-  const cantidad = aUnidadBase(cantidadEnUnidad, presentacion);
-  const total = escrito === null ? 0 : modoReal === 'cantidad' ? totalPorCantidad(precioUnidad, escrito) : escrito;
   const alcanza = producto.servicio || haySuficiente(disponible, cantidad);
   const totalLista = lineas.reduce((s, l) => s + l.total, 0);
 
   // Botones rápidos: los valores que más se repiten en las ventas recientes de este producto.
-  const delProducto = datos.recientes.filter((v) => v.productoId === producto.id);
-  const medios = (n: number) => n % 500 === 0;
-  const montosBase = precioUnidad >= 10000 ? [1, 2, 3, 5].map((x) => x * precioUnidad) : [5000, 10000, 20000, 50000];
-  const cantidadesBase = presentacion || producto.unidad !== 'litro' ? [1000, 2000, 3000, 5000] : [1000, 5000, 10000, 20000];
-  const rapidos = modoReal === 'monto'
-    ? masRepetidos(delProducto.map((v) => v.total), montosBase, 4, medios)
-        .map((n) => ({ clave: String(n / 100), texto: `L ${formatearNumero(n * 10)}` }))
-    : masRepetidos(delProducto.map((v) => enUnidad(v.cantidad)), cantidadesBase, 4, medios)
-        .map((n) => ({ clave: cantidadATexto(n), texto: cant(n, unidadVenta) }));
+  const rapidos = valoresRapidos(producto, calculo, datos.recientes).map((n) => (modoReal === 'monto'
+    ? { clave: String(n / 100), texto: `L ${formatearNumero(n * 10)}` } : { clave: cantidadATexto(n), texto: cant(n, unidadVenta) }));
 
   // Con muchos productos (repuestos, perfumes) se busca por nombre o código.
   const muchos = datos.productos.length > 6;
@@ -248,7 +227,7 @@ export function Venta() {
         <div className="flex items-center gap-2">
           {esDueno ? (
             <button type="button" onClick={() => setDialogo('precio')}
-              className="min-h-10 -ml-1 px-1 text-sm font-semibold text-enlace underline shrink-0">{t.venta.cambiarPrecioCorto}</button>
+              className="min-h-12 -my-1 -ml-1 px-1 text-sm font-semibold text-enlace underline shrink-0">{t.venta.cambiarPrecioCorto}</button>
           ) : <span />}
           <p className="flex-1 text-lg font-semibold text-green-800 tabular-nums text-right">
             {modoReal === 'cantidad'
@@ -383,7 +362,7 @@ function BotonChico({ icono, texto, etiqueta, onClick, ayuda }: { icono: NombreI
   );
 }
 
-function ElegirCliente({ clientes, obligatorio, onElegir, onCerrar }: {
+export function ElegirCliente({ clientes, obligatorio, onElegir, onCerrar }: {
   clientes: Cliente[]; obligatorio: boolean; onElegir: (c: ClienteElegido) => void; onCerrar: () => void;
 }) {
   const [nombre, setNombre] = useState('');
@@ -412,7 +391,7 @@ function ElegirCliente({ clientes, obligatorio, onElegir, onCerrar }: {
 }
 
 /** Datos de la cuenta del propio negocio, a pantalla completa, para mostrarlos al cliente. */
-function DatosDePago({ negocio, total, onCerrar }: { negocio: Negocio; total: number; onCerrar: () => void }) {
+export function DatosDePago({ negocio, total, onCerrar }: { negocio: Negocio; total: number; onCerrar: () => void }) {
   const d = negocio.transferencia;
   return (
     <Dialogo completa titulo={t.venta.datosDePago} onCerrar={onCerrar}>

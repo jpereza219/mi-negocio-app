@@ -1,5 +1,9 @@
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ProveedorDeSesion, useSesion } from './sesion/Sesion';
+import { Compre, Gaste, MePagaron } from './ui/facil/Anotar';
+import { Cerrar } from './ui/facil/Cerrar';
+import { Inicio } from './ui/facil/Inicio';
+import { Vender } from './ui/facil/Vender';
 import { Cierre } from './ui/pantallas/Cierre';
 import { Cierres, PantallaDeCierre } from './ui/pantallas/Cierres';
 import { Compras, NuevaCompra } from './ui/pantallas/Compras';
@@ -20,11 +24,17 @@ function Rutas() {
   const { esDueno } = useSesion();
   return (
     <Routes>
+      <Route path="/inicio" element={<Inicio />} />
+      <Route path="/vender" element={<Vender />} />
+      <Route path="/gaste" element={<Gaste />} />
+      <Route path="/cerrar" element={<Cerrar />} />
       <Route path="/venta" element={<Venta />} />
       <Route path="/cierre" element={<Cierre />} />
       <Route path="/caja" element={<Caja />} />
       {esDueno ? (
         <>
+          <Route path="/compre" element={<Compre />} />
+          <Route path="/me-pagaron" element={<MePagaron />} />
           <Route path="/ventas-del-dia" element={<VentasDelDia />} />
           <Route path="/configuracion" element={<Configuracion />} />
           <Route path="/configuracion/negocio" element={<ConfigNegocio />} />
@@ -50,7 +60,7 @@ function Rutas() {
           <Route path="/mi-dia" element={<VentasDelDia />} />
         </>
       )}
-      <Route path="*" element={<Navigate to="/venta" replace />} />
+      <Route path="*" element={<Navigate to="/inicio" replace />} />
     </Routes>
   );
 }

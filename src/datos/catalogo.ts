@@ -5,7 +5,7 @@ import { UNIDADES, type Centavos, type Milesimas, type Producto, type Unidad, ty
 import { t } from '../textos/es';
 import type { Repositorio } from './repositorio';
 import { guardarProducto, nuevoId, registrarCompra } from './operaciones';
-import { separarCsv } from './plantilla';
+import { numero, separarCsv } from './plantilla';
 
 /**
  * Lista de productos en archivo (CSV): el dueño la descarga, cambia precios o agrega productos
@@ -13,14 +13,6 @@ import { separarCsv } from './plantilla';
  */
 const C = t.catalogo;
 const normal = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
-
-/** "1.250,50", "1,250.50", "L 32" → texto con punto decimal. */
-function numero(texto: string): string {
-  let s = texto.replace(/[Ll$\s]/g, '');
-  if (s.includes(',') && s.includes('.')) s = s.lastIndexOf(',') > s.lastIndexOf('.') ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
-  else if (s.includes(',')) s = s.replace(',', '.');
-  return s;
-}
 
 function unidadDe(texto: string): Unidad | undefined {
   const n = normal(texto);
@@ -57,10 +49,10 @@ export function leerCatalogo(texto: string): { filas: FilaCatalogo[]; errores: s
     vistos.add(clave);
     const unidad = unidadDe(celda('unidad') || 'unidad');
     if (!unidad) { error(t.plantilla.unidadDesconocida(celda('unidad'))); continue; }
-    const precio = leerMonto(numero(celda('precio')));
+    const precio = leerMonto(numero(celda('precio'), true));
     if (!precio || precio <= 0) { error(t.plantilla.precioInvalido); continue; }
     const inventario = celda('inventario') ? leerCantidad(numero(celda('inventario'))) : 0;
-    const costo = celda('costo') ? leerMonto(numero(celda('costo'))) : 0;
+    const costo = celda('costo') ? leerMonto(numero(celda('costo'), true)) : 0;
     if (inventario === null || inventario < 0) { error(t.plantilla.numeroInvalido('inventario')); continue; }
     if (costo === null || costo < 0) { error(t.plantilla.numeroInvalido('costo')); continue; }
     if (inventario > 0 && costo <= 0) { error(t.plantilla.costoFaltante); continue; }
@@ -85,7 +77,8 @@ export function planDeCatalogo(filas: FilaCatalogo[], productos: Producto[]): Pl
   const plan: PlanDeCatalogo = { nuevos: [], cambios: [], sinCambios: 0, inventarioIgnorado: 0 };
   for (const fila of filas) {
     const producto = (fila.codigo && productos.find((p) => p.codigo && normal(p.codigo) === normal(fila.codigo!)))
-      || productos.find((p) => normal(p.nombre) === normal(fila.nombre));
+      // Por nombre solo si falta alguno de los códigos: con códigos distintos son dos productos ("Filtro de aceite" F1 y F2).
+      || productos.find((p) => normal(p.nombre) === normal(fila.nombre) && (!fila.codigo || !p.codigo));
     if (!producto) { plan.nuevos.push(fila); continue; }
     if (fila.inventario > 0) plan.inventarioIgnorado++;
     const cambia = producto.precio !== fila.precio || (fila.codigo && fila.codigo !== producto.codigo) || !producto.activo;

@@ -186,3 +186,36 @@ Tras probar el APK en un celular:
   - El botón "Ampliar plan".
   - Poner la fecha en `INICIO_DE_PLANES`.
   - Las compras solo se pueden probar con la app subida al menos a una prueba cerrada.
+
+## Uso diario más fácil (undécima ronda, 24 de diciembre de 2026)
+
+Al explicarle la app a una persona se vio que todavía costaba. Se separó lo de todos los días de lo que se hace una vez.
+
+- **Inicio:** la app abre en una pantalla con lo vendido hoy, lo que debe haber en la caja y pocos botones grandes dichos como habla la persona: Vendí, Gasté, Compré, Me pagaron, Cerrar el día (y Saqué dinero, para el vendedor).
+- **Una pregunta por pantalla:** "¿Qué vendió?", "¿Cuánto?", "¿Cómo le pagaron?". Cada pregunta trae dibujos, letra grande y el botón de seguir siempre abajo. La última pantalla muestra el resumen, y "Guardar" es la confirmación. El botón "atrás" regresa a la pregunta anterior.
+- **Escuchar:** lee la pregunta y los montos con la voz del celular. No envía nada a nuestros servidores. Si el celular no tiene voz en español, no suena.
+- **Después de vender:** ayuda a dar el vuelto, a enviar el recibo y a corregir un error ("Me equivoqué" anula la venta, que sigue quedando registrada).
+- **Cerrar el día:** se cuentan los billetes, la app suma y dice si está completo, falta o sobra. La medición del inventario quedó en el cierre detallado.
+- **Configurar el negocio:** precios, usuarios, celulares, copia y demás están juntos en Más, con una lista de lo que falta, para que lo haga el dueño o alguien que le ayude.
+- **Venta en una sola pantalla:** la de antes sigue disponible en Configurar el negocio → Cómo anotar las ventas. Ahí están también el precio negociado, la referencia y la captura de una transferencia. Se guarda por celular.
+- **El vendedor anota gastos** de hoy pagados con su caja (por ejemplo, el combustible del mototaxi). Los demás gastos siguen siendo del dueño.
+- **Compra pagada de la caja:** queda además como salida de caja, para que el cierre cuadre.
+
+### Errores corregidos en la revisión de esta ronda
+
+- Abrir una invitación vieja borraba el negocio del celular. Ahora se rechaza sin tocar nada.
+- El dueño que abría la invitación de su vendedor en su propio celular ya no podía entrar como dueño.
+- Una venta anulada sin internet podía volver a contar. Anulada en un celular, queda anulada en todos.
+- Al restaurar una copia en un celular nuevo, las ventas más recientes de los vendedores no llegaban. Ahora se comparten al conectarse de nuevo.
+- Un celular más de 7 días sin internet quedaba desconectado si mientras tanto se le quitó el acceso a otro. El aviso del cambio se repite cada 5 días.
+- Quitar un acceso mientras la app se ponía al día podía dejar al dueño con las llaves viejas.
+- Un día que no se cerró ya se puede cerrar después: el inicio avisa "Falta cerrar el día…".
+- Corregir una venta ya cerrada ajusta también el costo, la deuda del cliente y las tablas.
+- El cierre avisa si después llegaron ventas de otro celular.
+- La copia automática de Android quedó apagada: habría enviado los datos del negocio a la cuenta de Google.
+- Otros: doble toque al guardar, copia marcada como hecha sin guardarla, fechas de un día después por la noche, "1,250" leído como 1.25 al importar, productos con el mismo nombre y distinto código, fotos muy pesadas y textos que Excel tomaría como fórmula.
+- El servidor puente limita cada conexión a 300 peticiones por minuto.
+
+### Límite conocido
+
+- Si el dueño pierde su celular y recupera una copia vieja, las compras hechas después de esa copia vuelven desde los celulares de los vendedores sin su costo (el vendedor nunca lo recibe). Mientras falte ese costo, la ganancia de las ventas nuevas de vendedores no se calcula bien. La copia semanal o un segundo celular del dueño lo evitan.

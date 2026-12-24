@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { aceptarDiferenciaDeInventario, marcarRevisado, repo, useConsulta } from '../../datos';
+import { aceptarDiferenciaDeInventario, marcarRevisado, repo, useConsulta, llegoDespuesDelCierre } from '../../datos';
 import { formatearMonto } from '../../dominio/dinero';
 import { formatearDia, formatearHora } from '../../dominio/periodos';
 import { FORMAS_PAGO, type Cierre, type MedicionInventario, type Unidad } from '../../dominio/tipos';
@@ -82,8 +82,8 @@ export function DetalleDeCierre({ cierre }: { cierre: Cierre }) {
   const datos = useConsulta(async () => {
     const f = { negocioId: negocio.id };
     const [productos, usuarios, puntos] = await Promise.all([repo.listar('productos', f), repo.listar('usuarios', f), repo.listar('puntos', f)]);
-    return { productos, usuarios, puntos };
-  }, [negocio.id]);
+    return { productos, usuarios, puntos, despues: await llegoDespuesDelCierre(repo, cierre) };
+  }, [negocio.id, cierre.id]);
   if (!datos) return null;
   const nombre = (uid: string) => datos.usuarios.find((u) => u.id === uid)?.nombre ?? '';
   const producto = (pid: string) => datos.productos.find((p) => p.id === pid);
@@ -111,6 +111,10 @@ export function DetalleDeCierre({ cierre }: { cierre: Cierre }) {
         <Fila fuerte etiqueta={cierre.cuota ? t.cierre.entregado : t.cierre.contado} valor={formatearMonto(cierre.contado)} />
       </Tarjeta>
       <Aviso tipo={cierre.diferencia < 0 ? 'alerta' : 'exito'}>{t.cierre.diferencia}: {textoDiferenciaCaja(cierre.diferencia)}</Aviso>
+
+      {(datos.despues.vendido !== 0 || datos.despues.esperado !== 0) && (
+        <Aviso tipo="alerta">{t.cierre.llegoDespues(formatearMonto(datos.despues.vendido), formatearMonto(cierre.esperado + datos.despues.esperado))}</Aviso>
+      )}
 
       {cierre.inventario.length > 0 && (
         <Tarjeta className="flex flex-col gap-3">

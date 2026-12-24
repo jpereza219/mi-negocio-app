@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { registrarAbono, registrarPagoProveedor, repo, useConsulta } from '../../datos';
 import { clientesConSaldo, deudasConProveedores, historialDeCliente, saldosPorCliente, type DeudaConProveedor } from '../../dominio/credito';
+import { corregirVentas } from '../../dominio/ganancia';
 import { formatearMonto, leerMonto } from '../../dominio/dinero';
 import { formatearDia } from '../../dominio/periodos';
 import type { Abono } from '../../dominio/tipos';
@@ -16,11 +17,11 @@ function useCredito() {
   const { negocio } = useSesion();
   return useConsulta(async () => {
     const f = { negocioId: negocio.id };
-    const [ventas, abonos, clientes, productos, compras, pagos] = await Promise.all([
-      repo.listar('ventas', f), repo.listar('abonos', f), repo.listar('clientes', f), repo.listar('productos', f),
+    const [vendidas, ajustes, abonos, clientes, productos, compras, pagos] = await Promise.all([
+      repo.listar('ventas', f), repo.listar('ajustes', f), repo.listar('abonos', f), repo.listar('clientes', f), repo.listar('productos', f),
       repo.listar('compras', f), repo.listar('pagosProveedores', f),
     ]);
-    return { ventas, abonos, clientes, productos, compras, pagos };
+    return { ventas: corregirVentas(vendidas, ajustes), abonos, clientes, productos, compras, pagos };
   }, [negocio.id]);
 }
 

@@ -55,6 +55,11 @@ export interface EstadoSinc {
   publica?: string;
   /** El negocio cambió de llave y no se la dieron a este celular: quedó desconectado. */
   desconectado?: boolean;
+  /**
+   * Buzones que este celular del dueño dejó al cambiar las llaves, con el aviso del cambio. El aviso se repite
+   * cada pocos días: así un celular que estuvo semanas sin internet también se entera y sigue conectado.
+   */
+  anteriores?: { llave: string; canal: string; aviso: Mensaje; enviado: string }[];
 }
 
 export interface Pendiente { n: number; negocioId: Id; t: number; registros: Registros }

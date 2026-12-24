@@ -2,6 +2,7 @@ import Dexie from 'dexie';
 import type { Filtro, Lote, Repositorio, Tabla, Tablas } from '../repositorio';
 import { costosDeVentas, recalcularExistencias } from '../../dominio/existencias';
 import { TABLAS_EDITABLES, TABLAS_ENVIADAS, type AlmacenDeSinc, type AvisoDeCambio, type EstadoSinc, type Pendiente, type Registros, type TablaEnviada } from '../../sinc/tipos';
+import type { Venta } from '../../dominio/tipos';
 import type { BaseDeDatos } from './bd';
 
 const TABLAS_CON_DIA = new Set<string>(['compras', 'gastos', 'ventas', 'abonos', 'cierres', 'ajustes', 'movimientosCaja', 'pagosProveedores']);
@@ -60,9 +61,13 @@ export class RepositorioDexie implements Repositorio, AlmacenDeSinc {
         // Cada cambio lleva la versión que este celular conocía (b), para notar cambios cruzados.
         const enviados = TABLAS_ENVIADAS.flatMap((n) => (registros[n] ?? []).map((x) => ({ n, x: x as { r: { id: string }; t: number; b?: number } })));
         const previas = await this.bd.versiones.bulkGet(enviados.map(({ n, x }) => clave(n, x.r.id)));
-        enviados.forEach(({ x }, i) => { x.b = previas[i]?.t ?? 0; });
+        enviados.forEach(({ x }, i) => {
+          x.b = previas[i]?.t ?? 0;
+          // Siempre posterior a lo que ya había aquí, aunque el reloj del otro celular esté adelantado.
+          x.t = Math.max(t, x.b + 1);
+        });
         await this.bd.cola.add({ negocioId, t, registros });
-        await this.bd.versiones.bulkPut(enviados.map(({ n, x }) => ({ clave: clave(n, x.r.id), negocioId, t, aqui: true })));
+        await this.bd.versiones.bulkPut(enviados.map(({ n, x }) => ({ clave: clave(n, x.r.id), negocioId, t: x.t, aqui: true })));
         encolado = true;
       }
     });
@@ -92,7 +97,22 @@ export class RepositorioDexie implements Repositorio, AlmacenDeSinc {
         // Entra lo que no existe aquí o lo que cambió después que la copia de este celular.
         // La copia con costos reemplaza a la copia sin costos del mismo cambio (llegan por buzones distintos).
         const conCosto = (x: { r: unknown }, i: number) => !!(locales[i] as { sinCosto?: boolean } | undefined)?.sinCosto && !(x.r as { sinCosto?: boolean }).sinCosto;
-        const nuevos = entrantes.filter((x, i) => !locales[i] || x.t > (versiones[i]?.t ?? 0) || (x.t === versiones[i]?.t && conCosto(x, i)));
+        let nuevos: { r: { id: string }; t: number }[] = entrantes.filter((x, i) => !locales[i] || x.t > (versiones[i]?.t ?? 0) || (x.t === versiones[i]?.t && conCosto(x, i)));
+        if (n === 'ventas') {
+          // Una venta anulada en cualquier celular queda anulada en todos, sin importar qué cambio llegó después.
+          // Y el costo ya conocido no se pierde al recibir la copia sin costo.
+          const elegidas = new Set(nuevos.map((x) => x.r.id));
+          nuevos = entrantes.flatMap((x, i) => {
+            const local = locales[i] as Venta | undefined, llega = x.r as Venta;
+            if (!local) return [x];
+            const base = elegidas.has(llega.id) ? llega : llega.anulada && !local.anulada ? local : undefined;
+            if (!base) return [];
+            const r: Venta = { ...base, anulada: local.anulada ?? llega.anulada };
+            if (r.sinCosto && !local.sinCosto) { r.costo = local.costo; delete r.sinCosto; }
+            if (!r.anulada) delete r.anulada;
+            return [{ r, t: Math.max(x.t, versiones[i]?.t ?? 0) }];
+          });
+        }
         if (!nuevos.length) continue;
         if (TABLAS_EDITABLES.includes(n)) {
           entrantes.forEach((x, i) => {

@@ -38,6 +38,11 @@ export function rangoDe(periodo: Periodo, referencia: Dia): Rango {
   return { desde: `${base}01`, hasta: `${base}${dos(ultimo)}` };
 }
 
+/** El periodo completo que va justo antes: ayer, la semana pasada o el mes pasado. */
+export function rangoAnterior(periodo: Periodo, referencia: Dia): Rango {
+  return rangoDe(periodo, sumarDias(rangoDe(periodo, referencia).desde, -1));
+}
+
 /** Todos los días de un rango, incluidos los extremos. */
 export function diasDe(rango: Rango): Dia[] {
   const dias: Dia[] = [];
